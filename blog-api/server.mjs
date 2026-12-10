@@ -7,6 +7,23 @@ const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
 const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
+const INDEXNOW_KEY = process.env.INDEXNOW_KEY || 'e7b4c9a2f1d8406e9b3a7c5d2e8f1a4b';
+
+function notifyIndexNow(urlList) {
+  if (!INDEXNOW_KEY || !Array.isArray(urlList) || urlList.length === 0) return;
+  fetch('https://api.indexnow.org/indexnow', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({
+      host: 'wescley.dev',
+      key: INDEXNOW_KEY,
+      keyLocation: `https://wescley.dev/${INDEXNOW_KEY}.txt`,
+      urlList,
+    }),
+  })
+    .then((res) => console.log(`[indexnow] status=${res.status}`))
+    .catch((err) => console.error('[indexnow] error:', err));
+}
 
 const MIME_TYPES = {
   png: 'image/png',
@@ -297,6 +314,10 @@ const server = http.createServer(async (req, res) => {
       const posts = readPosts().filter((p) => p.slug !== post.slug);
       posts.unshift(post);
       writePosts(posts);
+      notifyIndexNow([
+        'https://wescley.dev/blog',
+        `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`,
+      ]);
       return sendJson(res, 200, post);
     } catch (err) {
       return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
@@ -311,6 +332,10 @@ const server = http.createServer(async (req, res) => {
     const posts = readPosts();
     const next = posts.filter((p) => p.slug !== slug);
     writePosts(next);
+    notifyIndexNow([
+      'https://wescley.dev/blog',
+      `https://wescley.dev/blog/${encodeURIComponent(slug)}`,
+    ]);
     return sendJson(res, 200, { ok: true, removed: posts.length - next.length });
   }
 
