@@ -55,7 +55,12 @@ function buildSections(blocks: EditorBlock[]): BlogSection[] {
       pushCurrent();
       current = { heading: block.value.trim(), paragraphs: [] };
     } else if (block.type === 'paragraph') {
-      current.paragraphs.push(block.value.trim());
+      if (current.code || current.image) {
+        pushCurrent();
+        current = { paragraphs: [block.value.trim()] };
+      } else {
+        current.paragraphs.push(block.value.trim());
+      }
     } else if (block.type === 'code') {
       if (current.code) {
         pushCurrent();
@@ -220,6 +225,8 @@ export function BlogStudioPage() {
   ]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const authenticated = Boolean(studioHash);
 
@@ -323,6 +330,17 @@ export function BlogStudioPage() {
 
   function removeBlock(id: string) {
     setBlocks((prev) => prev.filter((b) => b.id !== id));
+  }
+
+  function moveBlock(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex || toIndex < 0) return;
+    setBlocks((prev) => {
+      if (toIndex >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
   }
 
   const computedSlug = useMemo(
@@ -511,9 +529,36 @@ export function BlogStudioPage() {
 
           <div className="studio-block-list">
             {blocks.map((block, idx) => (
-              <div key={block.id} className="studio-block">
+              <div
+                key={block.id}
+                className={`studio-block${dragIndex === idx ? ' dragging' : ''}${dragOverIndex === idx && dragIndex !== idx ? ' drag-over' : ''}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragIndex(idx);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverIndex !== idx) setDragOverIndex(idx);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragIndex !== null && dragIndex !== idx) {
+                    moveBlock(dragIndex, idx);
+                  }
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+              >
                 <div className="studio-block-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <span className="drag-handle" title="Arraste para reordenar" aria-hidden="true">
+                      ⋮⋮
+                    </span>
                     <span className="eyebrow" style={{ margin: 0 }}>
                       #{idx + 1}
                     </span>
@@ -531,13 +576,33 @@ export function BlogStudioPage() {
                       <option value="image">Imagem</option>
                     </select>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => removeBlock(block.id)}
-                  >
-                    Remover
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <button
+                      type="button"
+                      className="a11y-btn"
+                      aria-label={`Mover bloco ${idx + 1} para cima`}
+                      disabled={idx === 0}
+                      onClick={() => moveBlock(idx, idx - 1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="a11y-btn"
+                      aria-label={`Mover bloco ${idx + 1} para baixo`}
+                      disabled={idx === blocks.length - 1}
+                      onClick={() => moveBlock(idx, idx + 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => removeBlock(block.id)}
+                    >
+                      Remover
+                    </button>
+                  </div>
                 </div>
 
                 {block.type === 'heading' && (

@@ -1039,3 +1039,21 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
   gap: 0.65rem;
   flex-wrap: wrap;
 }
+
+/* Studio block drag-and-drop */
+.drag-handle {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  cursor: grab;
+  user-select: none;
+  letter-spacing: -0.1em;
+}
+
+.studio-block.dragging {
+  opacity: 0.45;
+}
+
+.studio-block.drag-over {
+  border-color: var(--border-strong);
+  border-style: dashed;
+}
