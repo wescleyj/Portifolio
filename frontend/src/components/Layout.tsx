@@ -1,6 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ENTITY, getRouteSeo } from '../config/seo';
+import { AccessibilityBar } from './AccessibilityBar';
+import { CookieBanner } from './CookieBanner';
 
 interface LayoutProps {
   children: ReactNode;
@@ -8,6 +10,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { pathname } = useLocation();
+  const [cookieOpen, setCookieOpen] = useState(false);
 
   useEffect(() => {
     const meta = getRouteSeo(pathname);
@@ -16,6 +19,7 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div className="site-shell">
+      <AccessibilityBar />
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/" className="brand" aria-label={ENTITY.name}>
@@ -33,7 +37,7 @@ export function Layout({ children }: LayoutProps) {
         </div>
       </header>
 
-      <main className="site-main">
+      <main id="main-content" tabIndex={-1} className="site-main">
         <div className="container">{children}</div>
       </main>
 
@@ -67,9 +71,19 @@ export function Layout({ children }: LayoutProps) {
             <li>
               <a href="/llms.txt">llms.txt</a>
             </li>
+            <li>
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setCookieOpen(true)}
+              >
+                Cookies
+              </button>
+            </li>
           </ul>
         </div>
       </footer>
+      <CookieBanner forceOpen={cookieOpen} onClose={() => setCookieOpen(false)} />
     </div>
   );
 }

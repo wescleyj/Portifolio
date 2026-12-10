@@ -866,3 +866,148 @@ h3 {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
+
+/* Accessibility: focus ring, skip link, font bar & high contrast mode */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--text);
+  color: var(--accent-contrast);
+  padding: 0.6rem 1rem;
+  z-index: 100;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
+.a11y-bar {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+}
+
+.a11y-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.a11y-label {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.a11y-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.a11y-btn {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 0.2rem 0.55rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.a11y-btn:hover:not(:disabled),
+.a11y-btn.active {
+  background: var(--text);
+  color: var(--accent-contrast);
+  border-color: var(--text);
+}
+
+.a11y-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* High contrast mode */
+html[data-high-contrast='true'] {
+  --bg: #000000;
+  --bg-subtle: #000000;
+  --surface: #000000;
+  --surface-hover: #1a1a1a;
+  --border: #ffffff;
+  --border-strong: #ffff00;
+  --text: #ffffff;
+  --text-muted: #f4f4f5;
+  --accent: #ffff00;
+  --accent-contrast: #000000;
+}
+
+html[data-high-contrast='true'] body {
+  background-image: none;
+}
+
+html[data-high-contrast='true'] .site-header {
+  background: #000000;
+}
+
+html[data-high-contrast='true'] a,
+html[data-high-contrast='true'] .main-nav a.active,
+html[data-high-contrast='true'] .main-nav a:hover {
+  color: #ffff00;
+  border-bottom-color: #ffff00;
+}
+
+html[data-high-contrast='true'] :focus-visible {
+  outline: 2px solid #ffff00;
+}
+
+/* Functional LGPD cookie banner */
+.cookie-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: var(--surface);
+  border-top: 2px solid var(--border-strong);
+  padding: 1rem 0;
+}
+
+.cookie-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.cookie-copy {
+  flex: 1 1 320px;
+}
+
+.cookie-copy p {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.cookie-actions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
