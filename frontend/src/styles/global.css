@@ -270,25 +270,24 @@ h3 {
   gap: 0.85rem;
 }
 
-.hub-list li a {
+.hub-list li {
   display: block;
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--border);
-  text-decoration: none;
   color: var(--text-muted);
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.hub-list li a:hover {
+.hub-list li:hover {
   border-color: var(--border-strong);
   background: var(--bg-subtle);
-  color: var(--text);
 }
 
-.hub-list li a strong {
+.hub-list li a {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 0.92rem;
+  font-weight: 600;
+  font-size: 0.94rem;
 }
 
 .page-header {
