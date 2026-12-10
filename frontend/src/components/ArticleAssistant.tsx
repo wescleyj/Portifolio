@@ -4,13 +4,23 @@ import { BlogPost } from '../data/posts';
 type TtsState = 'idle' | 'speaking' | 'paused';
 type TtsEngine = 'audio' | 'speech';
 
+function cleanForSpeech(text: string): string {
+  return text
+    .replace(/\$\$[\s\S]+?\$\$/g, ' fórmula matemática ')
+    .replace(/\$[^\n$]+?\$/g, ' expressão ')
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g, '$1')
+    .replace(/[*_`#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildArticleText(post: BlogPost): string {
   const parts: string[] = [post.title, post.description];
   for (const section of post.sections) {
     if (section.heading) parts.push(section.heading);
     parts.push(...section.paragraphs);
   }
-  return parts.join('\n\n');
+  return cleanForSpeech(parts.join('\n\n'));
 }
 
 function splitIntoSpeechChunks(text: string, maxLen = 180): string[] {
@@ -196,7 +206,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     }
     chunkIndexRef.current = index;
     const audio = new Audio(
-      `https://api.streamelements.com/kappa/v2/speech?voice=Camila&text=${encodeURIComponent(chunks[index])}`,
+      `/api/tts?q=${encodeURIComponent(chunks[index])}`,
     );
     audioRef.current = audio;
 
