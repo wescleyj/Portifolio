@@ -13,6 +13,7 @@ const routes = [
   '/sobre',
   '/projetos',
   '/blog',
+  '/contato',
   '/blog/arquitetura-seo-de-entidade-e-geo',
 ];
 

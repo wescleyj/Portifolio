@@ -33,6 +33,7 @@ export function Layout({ children }: LayoutProps) {
             <NavLink to="/sobre">Sobre</NavLink>
             <NavLink to="/projetos">Projetos</NavLink>
             <NavLink to="/blog">Blog</NavLink>
+            <NavLink to="/contato">Contato</NavLink>
           </nav>
         </div>
       </header>

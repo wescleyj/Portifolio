@@ -101,6 +101,13 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
     canonical: `${SITE_URL}/blog`,
     ogType: 'website',
   },
+  '/contato': {
+    title: 'Contato — Wescley Júnior',
+    description:
+      'Entre em contato com Wescley Júnior Gonçalves Navarro pelo formulário direto ou pelas redes oficiais (GitHub e LinkedIn).',
+    canonical: `${SITE_URL}/contato`,
+    ogType: 'website',
+  },
 };
 
 export function getRouteSeo(pathname: string): RouteSeoMeta {

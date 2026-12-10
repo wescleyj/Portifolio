@@ -1,4 +1,4 @@
-import { ContactForm } from '../components/ContactForm';
+import { Link } from 'react-router-dom';
 import { ENTITY } from '../config/seo';
 
 export function SobrePage() {
@@ -75,15 +75,11 @@ export function SobrePage() {
             </a>
           </li>
         </ul>
-      </section>
-
-      <section className="prose" aria-labelledby="contato-heading">
-        <h2 id="contato-heading">Contato Direto</h2>
-        <p>
-          Envie uma mensagem diretamente para <strong>wescleyjnavarro@gmail.com</strong> pelo
-          formulário abaixo:
+        <p style={{ marginTop: '1rem' }}>
+          <Link to="/contato" className="btn btn-secondary">
+            Ir para a página de contato
+          </Link>
         </p>
-        <ContactForm />
       </section>
     </article>
   );

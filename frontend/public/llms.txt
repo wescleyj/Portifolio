@@ -5,6 +5,7 @@
 ## Sobre e Identidade
 - [Página Inicial](https://wescley.dev/): Visão geral, apresentação profissional e projetos em destaque.
 - [Sobre Wescley Júnior](https://wescley.dev/sobre): Biografia completa, formação na UFCIMG (antigo CEFET-MG), estágio na EloGroup, atuação na Commit Jr. e habilidades técnicas.
+- [Contato](https://wescley.dev/contato): Formulário de contato direto e canais oficiais.
 
 ## Projetos e Produção Técnica
 - [Portfólio de Projetos](https://wescley.dev/projetos): Estudos de caso de sistemas desenvolvidos, arquitetura e repositórios.

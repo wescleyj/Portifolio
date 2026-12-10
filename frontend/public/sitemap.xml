@@ -25,6 +25,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wescley.dev/contato</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wescley.dev/blog/arquitetura-seo-de-entidade-e-geo</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
