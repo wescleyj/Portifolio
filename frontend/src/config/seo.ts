@@ -17,8 +17,6 @@ export const SITE_URL = 'https://wescley.dev';
 
 /**
  * Dados centrais da entidade (Entity Home).
- * ATENÇÃO: Substitua os placeholders de `sameAs` e `socialProfiles` pelas URLs exatas
- * dos seus perfis públicos ativos (nunca insira links quebrados ou perfis privados).
  */
 export const ENTITY = {
   id: `${SITE_URL}/#person`,
@@ -46,10 +44,8 @@ export const ENTITY = {
     'Linguagem C',
   ],
   socialProfiles: {
-    // TODO: Preencha com suas URLs públicas reais
-    linkedin: 'https://www.linkedin.com/in/[seu-usuario-linkedin]',
-    github: 'https://github.com/[seu-usuario-github]',
-    lattes: 'http://lattes.cnpq.br/[seu-id-lattes]',
+    linkedin: 'https://www.linkedin.com/in/wescleyj/',
+    github: 'https://github.com/wescleyj',
   },
 } as const;
 
@@ -93,7 +89,6 @@ function getActiveSameAs(): string[] {
   return [
     ENTITY.socialProfiles.linkedin,
     ENTITY.socialProfiles.github,
-    ENTITY.socialProfiles.lattes,
   ];
 }
 

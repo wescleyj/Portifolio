@@ -65,15 +65,6 @@ export function Layout({ children }: LayoutProps) {
               </a>
             </li>
             <li>
-              <a
-                href={ENTITY.socialProfiles.lattes}
-                target="_blank"
-                rel="noopener noreferrer me"
-              >
-                Currículo Lattes
-              </a>
-            </li>
-            <li>
               <a href="/llms.txt">llms.txt</a>
             </li>
           </ul>

@@ -70,11 +70,6 @@ export function SobrePage() {
               GitHub — Repositórios e código-fonte
             </a>
           </li>
-          <li>
-            <a href={ENTITY.socialProfiles.lattes} target="_blank" rel="noopener noreferrer me">
-              Currículo Lattes (CNPq) — Registro acadêmico oficial
-            </a>
-          </li>
         </ul>
       </section>
     </article>
