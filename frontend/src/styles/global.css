@@ -709,3 +709,49 @@ h3 {
   background: #09090b;
   color: #ffffff;
 }
+
+/* Article figures & Studio */
+.article-figure {
+  margin: 1.5rem 0 0;
+  border: 1px solid var(--border);
+  padding: 0.75rem;
+  background: var(--bg-subtle);
+}
+
+.article-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.article-figure figcaption {
+  margin-top: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.studio-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+}
+
+.studio-block-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.studio-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1.25rem;
+}
+
+.studio-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}

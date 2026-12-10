@@ -74,6 +74,12 @@ export function BlogPostPage() {
                 <code>{section.code}</code>
               </pre>
             )}
+            {section.image && (
+              <figure className="article-figure">
+                <img src={section.image.url} alt={section.image.alt} loading="lazy" />
+                {section.image.alt && <figcaption>{section.image.alt}</figcaption>}
+              </figure>
+            )}
           </section>
         ))}
       </div>

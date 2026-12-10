@@ -2,6 +2,10 @@ export interface BlogSection {
   heading?: string;
   paragraphs: string[];
   code?: string;
+  image?: {
+    url: string;
+    alt: string;
+  };
 }
 
 export interface BlogPost {
