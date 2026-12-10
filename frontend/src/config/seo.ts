@@ -189,10 +189,12 @@ export function renderHeadTags(pathname: string): string {
     `<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`,
     `<meta property="og:url" content="${escapeHtmlAttr(meta.canonical)}" />`,
+    `<meta property="og:image" content="${SITE_URL}/og-image.svg" />`,
     `<meta property="og:site_name" content="${escapeHtmlAttr(ENTITY.shortName)}" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`,
+    `<meta name="twitter:image" content="${SITE_URL}/og-image.svg" />`,
   ];
 
   if (includeProfileJsonLd) {

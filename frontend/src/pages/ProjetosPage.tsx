@@ -81,8 +81,16 @@ const PROJECTS: ProjectItem[] = [
   },
 ];
 
+const PROJECT_FILTERS = ['Todos', 'Python', 'Java', 'Linguagem C', 'React', 'Verilog', 'SQL'] as const;
+
 export function ProjetosPage() {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [techFilter, setTechFilter] = useState<string>('Todos');
+
+  const visibleProjects =
+    techFilter === 'Todos'
+      ? PROJECTS
+      : PROJECTS.filter((p) => p.stack.some((s) => s.toLowerCase().includes(techFilter.toLowerCase())));
 
   return (
     <article className="page-projetos">
@@ -95,8 +103,21 @@ export function ProjetosPage() {
         </p>
       </header>
 
+      <div className="filter-pills" role="group" aria-label="Filtrar projetos por tecnologia" style={{ marginBottom: '1.5rem' }}>
+        {PROJECT_FILTERS.map((tech) => (
+          <button
+            key={tech}
+            type="button"
+            className={`filter-pill${techFilter === tech ? ' active' : ''}`}
+            onClick={() => setTechFilter(tech)}
+          >
+            {tech}
+          </button>
+        ))}
+      </div>
+
       <section className="projects-grid" aria-label="Lista de projetos">
-        {PROJECTS.map((project) => (
+        {visibleProjects.map((project) => (
           <article key={project.title} className="project-card compact">
             <div className="project-card-body">
               <h2>{project.title}</h2>

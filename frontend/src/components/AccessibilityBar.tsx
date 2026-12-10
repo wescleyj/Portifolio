@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   A11Y_CONTRAST_KEY,
   A11Y_FONT_KEY,
+  A11Y_THEME_KEY,
   canStorePreferences,
   CONSENT_EVENT,
 } from '../config/consent';
@@ -11,6 +12,7 @@ const FONT_STEPS = [90, 100, 112, 125] as const;
 export function AccessibilityBar() {
   const [fontScale, setFontScale] = useState<number>(100);
   const [highContrast, setHighContrast] = useState<boolean>(false);
+  const [darkMode, setDarkMode] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -21,24 +23,34 @@ export function AccessibilityBar() {
         setFontScale(savedFont);
       }
       const savedContrast = localStorage.getItem(A11Y_CONTRAST_KEY) === 'true';
+      const savedTheme = localStorage.getItem(A11Y_THEME_KEY) === 'dark';
       setHighContrast(savedContrast);
+      setDarkMode(!savedContrast && savedTheme);
     }
   }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.style.fontSize = `${fontScale}%`;
+
     if (highContrast) {
       document.documentElement.dataset.highContrast = 'true';
+      delete document.documentElement.dataset.theme;
     } else {
       delete document.documentElement.dataset.highContrast;
+      if (darkMode) {
+        document.documentElement.dataset.theme = 'dark';
+      } else {
+        delete document.documentElement.dataset.theme;
+      }
     }
 
     if (canStorePreferences() && typeof window !== 'undefined') {
       localStorage.setItem(A11Y_FONT_KEY, String(fontScale));
       localStorage.setItem(A11Y_CONTRAST_KEY, String(highContrast));
+      localStorage.setItem(A11Y_THEME_KEY, darkMode ? 'dark' : 'light');
     }
-  }, [fontScale, highContrast]);
+  }, [fontScale, highContrast, darkMode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -46,11 +58,12 @@ export function AccessibilityBar() {
       if (canStorePreferences()) {
         localStorage.setItem(A11Y_FONT_KEY, String(fontScale));
         localStorage.setItem(A11Y_CONTRAST_KEY, String(highContrast));
+        localStorage.setItem(A11Y_THEME_KEY, darkMode ? 'dark' : 'light');
       }
     };
     window.addEventListener(CONSENT_EVENT, onConsentChange);
     return () => window.removeEventListener(CONSENT_EVENT, onConsentChange);
-  }, [fontScale, highContrast]);
+  }, [fontScale, highContrast, darkMode]);
 
   function stepFont(delta: -1 | 1) {
     const idx = FONT_STEPS.indexOf(fontScale as (typeof FONT_STEPS)[number]);
@@ -59,7 +72,7 @@ export function AccessibilityBar() {
   }
 
   return (
-    <div className="a11y-bar" role="region" aria-label="Acessibilidade">
+    <div className="a11y-bar" role="region" aria-label="Acessibilidade e tema">
       <a href="#main-content" className="skip-link">
         Pular para o conteúdo principal
       </a>
@@ -91,6 +104,17 @@ export function AccessibilityBar() {
             aria-label="Aumentar tamanho da fonte"
           >
             A+
+          </button>
+          <button
+            type="button"
+            className={`a11y-btn${darkMode && !highContrast ? ' active' : ''}`}
+            aria-pressed={darkMode && !highContrast}
+            onClick={() => {
+              setHighContrast(false);
+              setDarkMode((prev) => !prev);
+            }}
+          >
+            Modo escuro
           </button>
           <button
             type="button"

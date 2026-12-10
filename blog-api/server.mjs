@@ -171,6 +171,34 @@ ${urls}
 `;
 }
 
+function buildRssXml(posts) {
+  const items = posts
+    .map((post) => {
+      const link = `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`;
+      const pubDate = new Date(`${post.datePublished || '2026-12-10'}T12:00:00Z`).toUTCString();
+      return `    <item>
+      <title>${escapeXml(post.title)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${escapeXml(pubDate)}</pubDate>
+      <description>${escapeXml(post.description || post.excerpt || '')}</description>
+    </item>`;
+    })
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Blog Técnico — Wescley Júnior</title>
+    <link>https://wescley.dev/blog</link>
+    <description>Artigos técnicos sobre Engenharia de Computação, Python, Java, C e arquitetura de software.</description>
+    <language>pt-BR</language>
+${items}
+  </channel>
+</rss>
+`;
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
@@ -182,6 +210,15 @@ const server = http.createServer(async (req, res) => {
       'Cache-Control': 'public, max-age=300',
     });
     return res.end(xml);
+  }
+
+  if (req.method === 'GET' && pathname === '/rss.xml') {
+    const rss = buildRssXml(readPosts());
+    res.writeHead(200, {
+      'Content-Type': 'application/rss+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+    });
+    return res.end(rss);
   }
 
   if (req.method === 'GET' && pathname === '/api/health') {

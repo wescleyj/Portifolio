@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 declare global {
   interface Window {
@@ -10,6 +10,7 @@ declare global {
 
 export function CodeBlock({ code }: { code: string }) {
   const codeRef = useRef<HTMLElement | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -37,9 +38,24 @@ export function CodeBlock({ code }: { code: string }) {
     };
   }, [code]);
 
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
   return (
-    <pre className="code-block">
-      <code ref={codeRef}>{code}</code>
-    </pre>
+    <div className="code-block-wrap">
+      <button type="button" className="code-copy-btn" onClick={handleCopy}>
+        {copied ? 'Copiado!' : 'Copiar'}
+      </button>
+      <pre className="code-block">
+        <code ref={codeRef}>{code}</code>
+      </pre>
+    </div>
   );
 }

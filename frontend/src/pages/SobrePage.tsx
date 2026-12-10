@@ -58,6 +58,36 @@ export function SobrePage() {
         </div>
       </section>
 
+      <section className="prose" aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading">Linha do Tempo</h2>
+        <ol className="timeline">
+          <li className="timeline-item">
+            <span className="timeline-badge">Atual</span>
+            <h3>Estagiário em Desenvolvimento de Software — EloGroup</h3>
+            <p>
+              Atuação prática em desenvolvimento de soluções e boas práticas de engenharia de
+              software em ambiente corporativo.
+            </p>
+          </li>
+          <li className="timeline-item">
+            <span className="timeline-badge">Atual</span>
+            <h3>Diretor de Projetos — Commit Jr.</h3>
+            <p>
+              Gestão de times técnicos, definição de arquitetura, escopo e entrega de sistemas web
+              para clientes reais.
+            </p>
+          </li>
+          <li className="timeline-item">
+            <span className="timeline-badge">Graduação</span>
+            <h3>Engenharia de Computação — UFCIMG (antigo CEFET-MG)</h3>
+            <p>
+              Base sólida em algoritmos, estruturas de dados, sistemas operacionais, arquitetura de
+              computadores (Verilog/MIPS) e banco de dados.
+            </p>
+          </li>
+        </ol>
+      </section>
+
       <section className="prose" aria-labelledby="redes-heading">
         <h2 id="redes-heading">Redes &amp; Perfis Oficiais</h2>
         <p>

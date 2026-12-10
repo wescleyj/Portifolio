@@ -11,11 +11,20 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const { pathname } = useLocation();
   const [cookieOpen, setCookieOpen] = useState(false);
+  const [showTop, setShowTop] = useState(false);
 
   useEffect(() => {
     const meta = getRouteSeo(pathname);
     document.title = meta.title;
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onScroll = () => setShowTop(window.scrollY > 400);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   return (
     <div className="site-shell">
@@ -70,6 +79,9 @@ export function Layout({ children }: LayoutProps) {
               </a>
             </li>
             <li>
+              <a href="/rss.xml">RSS</a>
+            </li>
+            <li>
               <a href="/llms.txt">llms.txt</a>
             </li>
             <li>
@@ -84,6 +96,16 @@ export function Layout({ children }: LayoutProps) {
           </ul>
         </div>
       </footer>
+      {showTop && (
+        <button
+          type="button"
+          className="back-to-top"
+          aria-label="Voltar ao topo"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          ↑ Topo
+        </button>
+      )}
       <CookieBanner forceOpen={cookieOpen} onClose={() => setCookieOpen(false)} />
     </div>
   );

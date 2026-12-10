@@ -3,6 +3,7 @@ export type ConsentLevel = 'all' | 'essential';
 const CONSENT_COOKIE = 'wj_consent';
 export const A11Y_FONT_KEY = 'wj_a11y_font';
 export const A11Y_CONTRAST_KEY = 'wj_a11y_contrast';
+export const A11Y_THEME_KEY = 'wj_a11y_theme';
 export const CONSENT_EVENT = 'wj-consent-change';
 
 export function getConsent(): ConsentLevel | null {
@@ -26,6 +27,7 @@ export function setConsent(value: ConsentLevel): void {
   if (value === 'essential' && typeof window !== 'undefined') {
     localStorage.removeItem(A11Y_FONT_KEY);
     localStorage.removeItem(A11Y_CONTRAST_KEY);
+    localStorage.removeItem(A11Y_THEME_KEY);
   }
 
   if (typeof window !== 'undefined') {

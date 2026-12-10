@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
 import { CodeBlock } from '../components/CodeBlock';
@@ -11,6 +11,8 @@ export function BlogPostPage() {
   const initialPost = slug ? getPostBySlug(slug) : undefined;
   const [post, setPost] = useState<BlogPost | undefined>(initialPost);
   const [loading, setLoading] = useState<boolean>(!initialPost && Boolean(slug));
+  const [progress, setProgress] = useState(0);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!slug) {
@@ -34,6 +36,33 @@ export function BlogPostPage() {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const scrollable = doc.scrollHeight - window.innerHeight;
+      if (scrollable <= 0) {
+        setProgress(0);
+        return;
+      }
+      setProgress(Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [post?.slug]);
+
+  const tocItems = useMemo(() => {
+    if (!post) return [];
+    return post.sections
+      .map((s, index) => ({ heading: s.heading?.trim() || '', index }))
+      .filter(
+        (item) =>
+          item.heading.length > 0 &&
+          !(item.heading.startsWith('$$') && item.heading.endsWith('$$')),
+      );
+  }, [post]);
 
   if (loading) {
     return (
@@ -72,8 +101,28 @@ export function BlogPostPage() {
     dateModified: post.dateModified,
   });
 
+  async function handleCopyUrl() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore
+    }
+  }
+
   return (
     <article className="page-blog-post">
+      <div
+        className="reading-progress"
+        style={{ width: `${progress}%` }}
+        role="progressbar"
+        aria-valuenow={Math.round(progress)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Progresso de leitura"
+      />
+
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
@@ -104,9 +153,24 @@ export function BlogPostPage() {
 
       <ArticleAssistant post={post} />
 
+      {tocItems.length >= 2 && (
+        <nav className="article-toc" aria-label="Sumário do artigo">
+          <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
+            Neste artigo
+          </p>
+          <ol>
+            {tocItems.map((item) => (
+              <li key={item.index}>
+                <a href={`#sec-${item.index}`}>{item.heading}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+
       <div className="article-full">
         {post.sections.map((section, index) => (
-          <section key={section.heading ?? index} className="article-section">
+          <section key={section.heading ?? index} id={`sec-${index}`} className="article-section">
             {section.heading &&
               (section.heading.trim().startsWith('$$') &&
               section.heading.trim().endsWith('$$') ? (
@@ -126,6 +190,33 @@ export function BlogPostPage() {
             )}
           </section>
         ))}
+
+        <footer className="article-share">
+          <span className="eyebrow" style={{ margin: 0 }}>
+            Compartilhar artigo
+          </span>
+          <div className="hero-actions">
+            <button type="button" className="btn btn-secondary" onClick={handleCopyUrl}>
+              {copiedLink ? 'Link copiado!' : 'Copiar link'}
+            </button>
+            <a
+              className="btn btn-secondary"
+              href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn ↗
+            </a>
+            <a
+              className="btn btn-secondary"
+              href={`https://wa.me/?text=${encodeURIComponent(`${post.title} — ${url}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp ↗
+            </a>
+          </div>
+        </footer>
       </div>
     </article>
   );
