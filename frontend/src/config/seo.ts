@@ -76,28 +76,28 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
     title: 'Wescley Júnior — Desenvolvedor de Software & Engenharia de Computação',
     description:
-      'Portfólio oficial de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, Diretor de Projetos na Commit Jr. e desenvolvedor (Java, Python, C, Web).',
+      'Portfólio de Wescley Júnior: Engenharia de Computação na UFCIMG (ex-CEFET-MG), estagiário na EloGroup e Diretor de Projetos na Commit Jr.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
     title: 'Sobre Wescley Júnior Gonçalves Navarro — UFCIMG (antigo CEFET-MG), EloGroup & Commit Jr.',
     description:
-      'Biografia técnica de Wescley Júnior Gonçalves Navarro: formação em Engenharia de Computação na UFCIMG (antigo CEFET-MG), estágio em desenvolvimento na EloGroup, diretoria de projetos na Commit Jr. e stack em Java, Python, C e web.',
+      'Biografia técnica de Wescley Júnior: UFCIMG (antigo CEFET-MG), EloGroup, Commit Jr. e stack em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
   '/projetos': {
     title: 'Projetos — Wescley Júnior | Engenharia de Software & Sistemas',
     description:
-      'Estudos de caso, arquitetura de sistemas e repositórios desenvolvidos por Wescley Júnior Gonçalves Navarro em Python, Django REST, React, Java e C.',
+      'Projetos de engenharia de software de Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
     canonical: `${SITE_URL}/projetos`,
     ogType: 'website',
   },
   '/blog': {
     title: 'Artigos Técnicos — Wescley Júnior | Engenharia de Computação',
     description:
-      'Artigos técnicos e estudos de caso sobre desenvolvimento de software, arquitetura web, Python, Java, C e Engenharia de Computação por Wescley Júnior Gonçalves Navarro.',
+      'Artigos técnicos sobre engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
     canonical: `${SITE_URL}/blog`,
     ogType: 'website',
   },
@@ -193,11 +193,13 @@ export function renderHeadTags(pathname: string): string {
     `<meta property="og:image:type" content="image/png" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="Wescley Júnior Gonçalves Navarro — Portfólio e Blog Técnico (wescley.dev)" />`,
     `<meta property="og:site_name" content="${escapeHtmlAttr(ENTITY.shortName)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`,
     `<meta name="twitter:image" content="${SITE_URL}/og-image.png" />`,
+    `<meta name="twitter:image:alt" content="Wescley Júnior Gonçalves Navarro — Portfólio e Blog Técnico (wescley.dev)" />`,
   ];
 
   if (includeProfileJsonLd) {
