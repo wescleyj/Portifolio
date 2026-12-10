@@ -9,7 +9,6 @@ import {
   savePostToStore,
 } from '../data/posts';
 
-const DEFAULT_HASH = 'a1a2aa20a3bf3641b43348efd7da530ac89c48b3837ecb7e1e9ea4eae06f5bf4';
 const SESSION_KEY = 'wj_studio_auth';
 
 type BlockType = 'heading' | 'paragraph' | 'code' | 'image';
@@ -131,10 +130,34 @@ export function BlogStudioPage() {
     setPosts(getAllPosts());
   }, []);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let meta = document.querySelector('meta[name="robots"]');
+    const created = !meta;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'robots');
+      document.head.appendChild(meta);
+    }
+    const prev = meta.getAttribute('content');
+    meta.setAttribute('content', 'noindex, nofollow');
+    return () => {
+      if (created) {
+        meta?.remove();
+      } else if (prev !== null) {
+        meta?.setAttribute('content', prev);
+      }
+    };
+  }, []);
+
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setAuthError('');
-    const expectedHash = import.meta.env.VITE_STUDIO_HASH || DEFAULT_HASH;
+    const expectedHash = (import.meta.env.VITE_STUDIO_HASH || '').trim().toLowerCase();
+    if (!expectedHash) {
+      setAuthError('Studio desativado: configure VITE_STUDIO_HASH no ambiente de build.');
+      return;
+    }
     const inputHash = await sha256Hex(credential);
     if (inputHash === expectedHash) {
       sessionStorage.setItem(SESSION_KEY, '1');

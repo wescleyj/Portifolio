@@ -6,6 +6,8 @@ COPY package.json ./
 RUN npm install
 
 COPY . .
+ARG VITE_STUDIO_HASH=""
+ENV VITE_STUDIO_HASH=$VITE_STUDIO_HASH
 RUN npm run build
 
 FROM nginx:alpine

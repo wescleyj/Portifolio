@@ -8,7 +8,13 @@ const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
 
 const { render } = await import('./dist-ssr/entry-server.js');
 
-const routes = ['/', '/sobre', '/projetos', '/blog'];
+const routes = [
+  '/',
+  '/sobre',
+  '/projetos',
+  '/blog',
+  '/blog/arquitetura-seo-de-entidade-e-geo',
+];
 
 for (const route of routes) {
   const { html, head } = render(route);
