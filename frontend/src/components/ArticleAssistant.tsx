@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { BlogPost } from '../data/posts';
 
 type TtsState = 'idle' | 'speaking' | 'paused';
+type TtsEngine = 'audio' | 'speech';
 
 function buildArticleText(post: BlogPost): string {
   const parts: string[] = [post.title, post.description];
@@ -10,6 +11,61 @@ function buildArticleText(post: BlogPost): string {
     parts.push(...section.paragraphs);
   }
   return parts.join('\n\n');
+}
+
+function splitIntoSpeechChunks(text: string, maxLen = 180): string[] {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized) return [];
+
+  const sentences = normalized.split(/(?<=[.!?])\s+/);
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    if (sentence.length <= maxLen) {
+      if (current && current.length + 1 + sentence.length > maxLen) {
+        chunks.push(current);
+        current = sentence;
+      } else {
+        current = current ? `${current} ${sentence}` : sentence;
+      }
+    } else {
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      const words = sentence.split(' ');
+      for (const word of words) {
+        if (current && current.length + 1 + word.length > maxLen) {
+          chunks.push(current);
+          current = word;
+        } else {
+          current = current ? `${current} ${word}` : word;
+        }
+      }
+    }
+  }
+
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function pickBestPtBrVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const ptVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('pt'));
+  if (ptVoices.length === 0) return null;
+
+  const preferred = ptVoices.find(
+    (v) =>
+      /google|microsoft|luciana|camila|natural/i.test(v.name) &&
+      !/espeak/i.test(v.name),
+  );
+  if (preferred) return preferred;
+
+  const nonEspeak = ptVoices.find((v) => !/espeak/i.test(v.name));
+  return nonEspeak ?? ptVoices[0];
 }
 
 function buildExtractiveSummary(post: BlogPost): string {
@@ -56,8 +112,12 @@ function buildLocalAnswer(post: BlogPost, question: string): string {
 }
 
 export function ArticleAssistant({ post }: { post: BlogPost }) {
-  const [ttsSupported, setTtsSupported] = useState(false);
   const [ttsState, setTtsState] = useState<TtsState>('idle');
+  const engineRef = useRef<TtsEngine>('audio');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const chunksRef = useRef<string[]>([]);
+  const chunkIndexRef = useRef<number>(0);
+  const cancelledRef = useRef<boolean>(false);
 
   const [aiOutput, setAiOutput] = useState<string>('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -65,42 +125,144 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
 
   const articleText = useMemo(() => buildArticleText(post), [post]);
 
+  function stopAllTts() {
+    cancelledRef.current = true;
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.pause();
+      audioRef.current.src = '';
+      audioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    chunksRef.current = [];
+    chunkIndexRef.current = 0;
+    setTtsState('idle');
+  }
+
   useEffect(() => {
-    setTtsSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAllTts();
     };
   }, [post.slug]);
 
-  function handleSpeak() {
-    if (!ttsSupported) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(articleText);
+  function playSpeechFallbackChunk(index: number) {
+    if (
+      cancelledRef.current ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
+      setTtsState('idle');
+      return;
+    }
+    const chunks = chunksRef.current;
+    if (index >= chunks.length) {
+      setTtsState('idle');
+      return;
+    }
+    chunkIndexRef.current = index;
+    const utterance = new SpeechSynthesisUtterance(chunks[index]);
     utterance.lang = 'pt-BR';
-    utterance.rate = 1.02;
-    utterance.onend = () => setTtsState('idle');
-    utterance.onerror = () => setTtsState('idle');
-    setTtsState('speaking');
+    utterance.rate = 1.0;
+    const voice = pickBestPtBrVoice();
+    if (voice) utterance.voice = voice;
+
+    utterance.onend = () => {
+      if (!cancelledRef.current) {
+        playSpeechFallbackChunk(index + 1);
+      }
+    };
+    utterance.onerror = () => {
+      setTtsState('idle');
+    };
     window.speechSynthesis.speak(utterance);
   }
 
+  function playAudioChunk(index: number) {
+    if (cancelledRef.current) {
+      setTtsState('idle');
+      return;
+    }
+    const chunks = chunksRef.current;
+    if (index >= chunks.length) {
+      setTtsState('idle');
+      return;
+    }
+    chunkIndexRef.current = index;
+    const audio = new Audio(
+      `https://api.streamelements.com/kappa/v2/speech?voice=Camila&text=${encodeURIComponent(chunks[index])}`,
+    );
+    audioRef.current = audio;
+
+    audio.onended = () => {
+      if (!cancelledRef.current) {
+        playAudioChunk(index + 1);
+      }
+    };
+
+    audio.onerror = () => {
+      if (cancelledRef.current) return;
+      engineRef.current = 'speech';
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        playSpeechFallbackChunk(index);
+      } else {
+        setTtsState('idle');
+      }
+    };
+
+    audio.play().catch(() => {
+      if (cancelledRef.current) return;
+      engineRef.current = 'speech';
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        playSpeechFallbackChunk(index);
+      } else {
+        setTtsState('idle');
+      }
+    });
+  }
+
+  function handleSpeak() {
+    stopAllTts();
+    const chunks = splitIntoSpeechChunks(articleText, 180);
+    if (chunks.length === 0) return;
+
+    cancelledRef.current = false;
+    chunksRef.current = chunks;
+    chunkIndexRef.current = 0;
+    engineRef.current = 'audio';
+    setTtsState('speaking');
+    playAudioChunk(0);
+  }
+
   function handlePauseResume() {
-    if (!ttsSupported) return;
-    if (ttsState === 'speaking') {
-      window.speechSynthesis.pause();
-      setTtsState('paused');
-    } else if (ttsState === 'paused') {
-      window.speechSynthesis.resume();
-      setTtsState('speaking');
+    if (engineRef.current === 'audio' && audioRef.current) {
+      if (ttsState === 'speaking') {
+        audioRef.current.pause();
+        setTtsState('paused');
+      } else if (ttsState === 'paused') {
+        audioRef.current.play().catch(() => setTtsState('idle'));
+        setTtsState('speaking');
+      }
+      return;
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (ttsState === 'speaking') {
+        window.speechSynthesis.pause();
+        setTtsState('paused');
+      } else if (ttsState === 'paused') {
+        window.speechSynthesis.resume();
+        setTtsState('speaking');
+      }
     }
   }
 
   function handleStop() {
-    if (!ttsSupported) return;
-    window.speechSynthesis.cancel();
-    setTtsState('idle');
+    stopAllTts();
   }
 
   async function askPollinations(userPrompt: string, fallback: () => string) {
@@ -152,24 +314,22 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
   return (
     <section className="article-assistant" aria-label="Ferramentas de leitura e IA">
       <div className="assistant-toolbar">
-        {ttsSupported && (
-          <div className="assistant-group">
-            {ttsState === 'idle' ? (
-              <button type="button" className="btn btn-secondary" onClick={handleSpeak}>
-                ▶ Ouvir artigo (TTS)
+        <div className="assistant-group">
+          {ttsState === 'idle' ? (
+            <button type="button" className="btn btn-secondary" onClick={handleSpeak}>
+              ▶ Ouvir artigo (TTS)
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={handlePauseResume}>
+                {ttsState === 'speaking' ? '❚❚ Pausar' : '▶ Continuar'}
               </button>
-            ) : (
-              <>
-                <button type="button" className="btn btn-secondary" onClick={handlePauseResume}>
-                  {ttsState === 'speaking' ? '❚❚ Pausar' : '▶ Continuar'}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={handleStop}>
-                  ■ Parar
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              <button type="button" className="btn btn-secondary" onClick={handleStop}>
+                ■ Parar
+              </button>
+            </>
+          )}
+        </div>
 
         <button
           type="button"
