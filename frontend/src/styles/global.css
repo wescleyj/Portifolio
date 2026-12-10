@@ -1057,3 +1057,24 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
   border-color: var(--border-strong);
   border-style: dashed;
 }
+
+.image-dropzone {
+  display: block;
+  border: 1px dashed var(--border);
+  background: var(--bg-subtle);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.image-dropzone:hover,
+.image-dropzone.active {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}

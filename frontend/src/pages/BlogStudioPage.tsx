@@ -229,6 +229,7 @@ export function BlogStudioPage() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [dropzoneActive, setDropzoneActive] = useState(false);
 
   const authenticated = Boolean(studioHash);
 
@@ -343,6 +344,36 @@ export function BlogStudioPage() {
       next.splice(toIndex, 0, moved);
       return next;
     });
+  }
+
+  async function handleImageUpload(blockId: string, file: File, currentAlt?: string) {
+    setUploadingId(blockId);
+    setStatusMsg(null);
+    try {
+      const url = await uploadImageApi(file, studioHash);
+      updateBlock(blockId, {
+        value: url,
+        alt: currentAlt || file.name.replace(/\.[^.]+$/, ''),
+      });
+      setStatusMsg('Imagem enviada para o servidor com sucesso.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Erro ao enviar imagem.');
+    } finally {
+      setUploadingId(null);
+    }
+  }
+
+  async function handleDropNewImageFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
+
+    for (const file of imageFiles) {
+      const newId = String(Date.now() + Math.random());
+      const defaultAlt = file.name.replace(/\.[^.]+$/, '');
+      setBlocks((prev) => [...prev, { id: newId, type: 'image', value: '', alt: defaultAlt }]);
+      await handleImageUpload(newId, file, defaultAlt);
+    }
   }
 
   const computedSlug = useMemo(
@@ -529,6 +560,37 @@ export function BlogStudioPage() {
             </button>
           </div>
 
+          <label
+            className={`image-dropzone${dropzoneActive ? ' active' : ''}`}
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes('Files')) {
+                e.preventDefault();
+                setDropzoneActive(true);
+              }
+            }}
+            onDragLeave={() => setDropzoneActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDropzoneActive(false);
+              handleDropNewImageFiles(e.dataTransfer.files);
+            }}
+          >
+            <span>
+              Arraste e solte imagens aqui (ou clique para selecionar) — um novo bloco será criado
+              automaticamente
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              hidden
+              onChange={(e) => {
+                handleDropNewImageFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+          </label>
+
           <div className="studio-block-list">
             {blocks.map((block, idx) => (
               <div
@@ -639,12 +701,33 @@ export function BlogStudioPage() {
                 )}
 
                 {block.type === 'image' && (
-                  <div style={{ display: 'grid', gap: '0.75rem' }}>
+                  <div
+                    className="image-block-drop"
+                    style={{ display: 'grid', gap: '0.75rem' }}
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes('Files')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }
+                    }}
+                    onDrop={(e) => {
+                      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const file = Array.from(e.dataTransfer.files).find((f) =>
+                          f.type.startsWith('image/'),
+                        );
+                        if (file) {
+                          handleImageUpload(block.id, file, block.alt);
+                        }
+                      }
+                    }}
+                  >
                     <div className="form-grid">
                       <input
                         type="text"
                         className="search-input"
-                        placeholder="URL da imagem ou envie um arquivo abaixo"
+                        placeholder="URL da imagem ou arraste/envie um arquivo abaixo"
                         value={block.value}
                         onChange={(e) => updateBlock(block.id, { value: e.target.value })}
                       />
@@ -664,25 +747,11 @@ export function BlogStudioPage() {
                           accept="image/png,image/jpeg,image/webp,image/gif"
                           hidden
                           disabled={uploadingId === block.id}
-                          onChange={async (e) => {
+                          onChange={(e) => {
                             const file = e.target.files?.[0];
                             e.target.value = '';
-                            if (!file) return;
-                            setUploadingId(block.id);
-                            setStatusMsg(null);
-                            try {
-                              const url = await uploadImageApi(file, studioHash);
-                              updateBlock(block.id, {
-                                value: url,
-                                alt: block.alt || file.name.replace(/\.[^.]+$/, ''),
-                              });
-                              setStatusMsg('Imagem enviada para o servidor com sucesso.');
-                            } catch (err) {
-                              setStatusMsg(
-                                err instanceof Error ? err.message : 'Erro ao enviar imagem.',
-                              );
-                            } finally {
-                              setUploadingId(null);
+                            if (file) {
+                              handleImageUpload(block.id, file, block.alt);
                             }
                           }}
                         />
