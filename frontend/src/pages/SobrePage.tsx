@@ -12,7 +12,7 @@ export function SobrePage() {
       <section className="prose" aria-labelledby="bio-heading">
         <h2 id="bio-heading">Biografia</h2>
         <p>
-          <strong>Wescley Júnior Gonçalves Navarro</strong> é estudante de{' '}
+          Sou <strong>Wescley Júnior Gonçalves Navarro</strong>, estudante de{' '}
           <strong>Engenharia de Computação</strong> na <strong>UFCIMG</strong> (antigo{' '}
           <strong>CEFET-MG</strong> — Centro Federal de Educação Tecnológica de Minas Gerais),{' '}
           <strong>estagiário em desenvolvimento na EloGroup</strong> e{' '}
@@ -20,7 +20,7 @@ export function SobrePage() {
           computação.
         </p>
         <p>
-          Sua atuação combina fundamentos acadêmicos de Engenharia de Computação com prática
+          Minha atuação combina fundamentos acadêmicos de Engenharia de Computação com prática
           em desenvolvimento full stack e arquitetura de software, utilizando principalmente{' '}
           <strong>Python</strong> (incluindo Django REST Framework), <strong>Java</strong>,{' '}
           <strong>Linguagem C</strong> e tecnologias web modernas como <strong>React</strong> e{' '}
@@ -59,10 +59,9 @@ export function SobrePage() {
       </section>
 
       <section className="prose" aria-labelledby="redes-heading">
-        <h2 id="redes-heading">Perfis Oficiais Verificados</h2>
+        <h2 id="redes-heading">Redes &amp; Perfis Oficiais</h2>
         <p>
-          Os perfis abaixo compõem a presença digital oficial de {ENTITY.name} e estão vinculados
-          nos dados estruturados (<code>sameAs</code>) deste domínio:
+          Você pode acompanhar meu trabalho e entrar em contato pelos meus perfis oficiais:
         </p>
         <ul>
           <li>

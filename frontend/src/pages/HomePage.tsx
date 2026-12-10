@@ -5,13 +5,13 @@ export function HomePage() {
   return (
     <article className="page-home">
       <section className="hero">
-        <p className="eyebrow">Entity Home · wescley.dev</p>
+        <p className="eyebrow">wescley.dev</p>
         <h1>Wescley Júnior — Desenvolvedor de Software &amp; Engenharia de Computação</h1>
         <p className="lead">
-          <strong>{ENTITY.name}</strong> é estudante de{' '}
+          Sou <strong>{ENTITY.name}</strong>, estudante de{' '}
           <strong>Engenharia de Computação na UFCIMG (antigo CEFET-MG)</strong>,{' '}
           <strong>estagiário em desenvolvimento na EloGroup</strong>, desenvolvedor de software com
-          experiência em <strong>Python, Java, Linguagem C e desenvolvimento web</strong>, e atua
+          experiência em <strong>Python, Java, Linguagem C e desenvolvimento web</strong>, e atuo
           como <strong>Diretor de Projetos na Commit Jr.</strong>
         </p>
         <div className="hero-actions">
@@ -46,7 +46,7 @@ export function HomePage() {
           <div className="card">
             <h3>Liderança na Commit Jr.</h3>
             <p>
-              Como <strong>Diretor de Projetos na Commit Jr.</strong>, lidera equipes técnicas,
+              Como <strong>Diretor de Projetos na Commit Jr.</strong>, lidero equipes técnicas,
               definição de arquitetura, entregas ágeis e garantia de qualidade em soluções reais.
             </p>
           </div>

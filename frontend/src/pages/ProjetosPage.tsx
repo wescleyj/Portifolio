@@ -13,7 +13,7 @@ interface ProjectItem {
 
 const PROJECTS: ProjectItem[] = [
   {
-    title: 'Portfólio & Entity Home (wescley.dev)',
+    title: 'Portfólio Pessoal (wescley.dev)',
     summary:
       'Plataforma pessoal otimizada para SEO de Entidade e GEO (Generative Engine Optimization) com pré-renderização estática.',
     problem:
@@ -87,10 +87,10 @@ export function ProjetosPage() {
   return (
     <article className="page-projetos">
       <header className="page-header">
-        <p className="eyebrow">Prova Técnica de Competência (E-E-A-T)</p>
+        <p className="eyebrow">Portfólio Técnico</p>
         <h1>Projetos de Engenharia de Software</h1>
         <p className="lead">
-          Visão compacta dos sistemas desenvolvidos por <strong>{ENTITY.name}</strong>. Clique em{' '}
+          Visão compacta dos sistemas que desenvolvi. Clique em{' '}
           <strong>Ver detalhes</strong> em qualquer card para abrir o estudo de caso completo.
         </p>
       </header>
