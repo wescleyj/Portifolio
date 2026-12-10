@@ -4,6 +4,7 @@ import { HomePage } from './pages/HomePage';
 import { SobrePage } from './pages/SobrePage';
 import { ProjetosPage } from './pages/ProjetosPage';
 import { BlogPage } from './pages/BlogPage';
+import { BlogPostPage } from './pages/BlogPostPage';
 
 export function App() {
   return (
@@ -13,6 +14,7 @@ export function App() {
         <Route path="/sobre" element={<SobrePage />} />
         <Route path="/projetos" element={<ProjetosPage />} />
         <Route path="/blog" element={<BlogPage />} />
+        <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="*" element={<HomePage />} />
       </Routes>
     </Layout>

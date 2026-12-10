@@ -1,0 +1,82 @@
+import { Link, useParams } from 'react-router-dom';
+import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
+import { getPostBySlug } from '../data/posts';
+
+export function BlogPostPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const post = slug ? getPostBySlug(slug) : undefined;
+
+  if (!post) {
+    return (
+      <article className="page-blog-post">
+        <header className="page-header">
+          <p className="eyebrow">404 · Artigo não encontrado</p>
+          <h1>Artigo não encontrado</h1>
+          <p className="lead">O artigo solicitado não existe ou foi movido.</p>
+          <div className="hero-actions">
+            <Link to="/blog" className="btn btn-primary">
+              Voltar para o blog
+            </Link>
+          </div>
+        </header>
+      </article>
+    );
+  }
+
+  const url = `${SITE_URL}/blog/${post.slug}`;
+  const schema = buildBlogPostingJsonLd({
+    headline: post.title,
+    description: post.description,
+    url,
+    datePublished: post.datePublished,
+    dateModified: post.dateModified,
+  });
+
+  return (
+    <article className="page-blog-post">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
+
+      <nav className="back-nav" aria-label="Navegação do artigo">
+        <Link to="/blog">← Voltar para todos os artigos</Link>
+      </nav>
+
+      <header className="page-header">
+        <div className="post-meta">
+          <span>Por {ENTITY.name}</span>
+          <span>·</span>
+          <time dateTime={post.datePublished}>{post.datePublished}</time>
+          <span>·</span>
+          <span>{post.readTime}</span>
+        </div>
+        <h1>{post.title}</h1>
+        <p className="lead">{post.description}</p>
+        <div className="tag-list">
+          {post.tags.map((tag) => (
+            <span key={tag} className="tag">
+              {tag}
+            </span>
+          ))}
+        </div>
+      </header>
+
+      <div className="article-full">
+        {post.sections.map((section, index) => (
+          <section key={section.heading ?? index} className="article-section">
+            {section.heading && <h2>{section.heading}</h2>}
+            {section.paragraphs.map((paragraph, pIndex) => (
+              <p key={pIndex}>{paragraph}</p>
+            ))}
+            {section.code && (
+              <pre className="code-block">
+                <code>{section.code}</code>
+              </pre>
+            )}
+          </section>
+        ))}
+      </div>
+    </article>
+  );
+}

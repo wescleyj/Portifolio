@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ENTITY } from '../config/seo';
 
 interface ProjectItem {
@@ -81,35 +82,91 @@ const PROJECTS: ProjectItem[] = [
 ];
 
 export function ProjetosPage() {
+  const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+
   return (
     <article className="page-projetos">
       <header className="page-header">
         <p className="eyebrow">Prova Técnica de Competência (E-E-A-T)</p>
         <h1>Projetos de Engenharia de Software</h1>
         <p className="lead">
-          Estudos de caso de sistemas desenvolvidos por <strong>{ENTITY.name}</strong>, detalhando
-          problema resolvido, decisões de arquitetura, tecnologias utilizadas e código-fonte.
+          Visão compacta dos sistemas desenvolvidos por <strong>{ENTITY.name}</strong>. Clique em{' '}
+          <strong>Ver detalhes</strong> em qualquer card para abrir o estudo de caso completo.
         </p>
       </header>
 
-      <section className="projects-list" aria-label="Lista de projetos">
+      <section className="projects-grid" aria-label="Lista de projetos">
         {PROJECTS.map((project) => (
-          <article key={project.title} className="project-card">
-            <h2>{project.title}</h2>
-            <p>{project.summary}</p>
+          <article key={project.title} className="project-card compact">
+            <div className="project-card-body">
+              <h2>{project.title}</h2>
+              <p>{project.summary}</p>
+              <div className="tag-list">
+                {project.stack.slice(0, 4).map((tech) => (
+                  <span key={tech} className="tag">
+                    {tech}
+                  </span>
+                ))}
+                {project.stack.length > 4 && (
+                  <span className="tag">+{project.stack.length - 4}</span>
+                )}
+              </div>
+            </div>
+            <div className="project-links">
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setSelectedProject(project)}
+              >
+                Ver detalhes
+              </button>
+              <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                GitHub ↗
+              </a>
+              {project.demoUrl && (
+                <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">
+                  Demo ↗
+                </a>
+              )}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {selectedProject && (
+        <div
+          className="project-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-project-title"
+          onClick={() => setSelectedProject(null)}
+        >
+          <div className="project-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="project-modal-header">
+              <h2 id="modal-project-title">{selectedProject.title}</h2>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Fechar detalhes"
+                onClick={() => setSelectedProject(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="project-modal-summary">{selectedProject.summary}</p>
             <dl className="project-details">
               <div>
                 <dt>Problema resolvido</dt>
-                <dd>{project.problem}</dd>
+                <dd>{selectedProject.problem}</dd>
               </div>
               <div>
                 <dt>Arquitetura</dt>
-                <dd>{project.architecture}</dd>
+                <dd>{selectedProject.architecture}</dd>
               </div>
               <div>
                 <dt>Tecnologias</dt>
                 <dd className="tag-list">
-                  {project.stack.map((tech) => (
+                  {selectedProject.stack.map((tech) => (
                     <span key={tech} className="tag">
                       {tech}
                     </span>
@@ -118,18 +175,28 @@ export function ProjetosPage() {
               </div>
             </dl>
             <div className="project-links">
-              <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
-                Repositório no GitHub
+              <a
+                href={selectedProject.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+              >
+                Repositório no GitHub ↗
               </a>
-              {project.demoUrl && (
-                <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">
-                  Demonstração
+              {selectedProject.demoUrl && (
+                <a
+                  href={selectedProject.demoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary"
+                >
+                  Demonstração ↗
                 </a>
               )}
             </div>
-          </article>
-        ))}
-      </section>
+          </div>
+        </div>
+      )}
     </article>
   );
 }

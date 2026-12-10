@@ -1,29 +1,32 @@
-import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
-
-interface BlogArticle {
-  slug: string;
-  title: string;
-  description: string;
-  datePublished: string;
-  dateModified?: string;
-  tags: string[];
-  excerpt: string;
-}
-
-const ARTICLES: BlogArticle[] = [
-  {
-    slug: 'arquitetura-seo-de-entidade-e-geo',
-    title: 'Como estruturar um portfólio para SEO de Entidade e Motores de IA (GEO)',
-    description:
-      'Notas práticas sobre HTML estático pré-renderizado (SSG), JSON-LD Schema.org, robots.txt permissivo e llms.txt no domínio wescley.dev.',
-    datePublished: '2026-12-10',
-    tags: ['SEO Técnico', 'GEO', 'Schema.org', 'React SSG'],
-    excerpt:
-      'Rastreadores de IA como OAI-SearchBot, PerplexityBot e ClaudeBot leem primariamente o HTML bruto entregue na primeira resposta HTTP. Neste espaço serão publicados artigos técnicos originais com autoria explícita e markup BlogPosting.',
-  },
-];
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ENTITY } from '../config/seo';
+import { POSTS } from '../data/posts';
 
 export function BlogPage() {
+  const [query, setQuery] = useState('');
+  const [selectedTag, setSelectedTag] = useState<string>('Todos');
+
+  const allTags = useMemo(() => {
+    const tags = new Set<string>();
+    POSTS.forEach((post) => post.tags.forEach((tag) => tags.add(tag)));
+    return ['Todos', ...Array.from(tags)];
+  }, []);
+
+  const filteredPosts = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return POSTS.filter((post) => {
+      const matchesTag = selectedTag === 'Todos' || post.tags.includes(selectedTag);
+      if (!matchesTag) return false;
+      if (!normalizedQuery) return true;
+      return (
+        post.title.toLowerCase().includes(normalizedQuery) ||
+        post.excerpt.toLowerCase().includes(normalizedQuery) ||
+        post.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
+      );
+    });
+  }, [query, selectedTag]);
+
   return (
     <article className="page-blog">
       <header className="page-header">
@@ -36,40 +39,63 @@ export function BlogPage() {
         </p>
       </header>
 
-      <section className="articles-list" aria-label="Artigos publicados">
-        {ARTICLES.map((post) => {
-          const url = `${SITE_URL}/blog#${post.slug}`;
-          const schema = buildBlogPostingJsonLd({
-            headline: post.title,
-            description: post.description,
-            url,
-            datePublished: post.datePublished,
-            dateModified: post.dateModified,
-          });
+      <section className="blog-controls" aria-label="Pesquisar e filtrar artigos">
+        <input
+          type="search"
+          className="search-input"
+          placeholder="Buscar por título, assunto ou tecnologia..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Buscar artigos"
+        />
+        <div className="filter-pills" role="group" aria-label="Filtrar por tag">
+          {allTags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className={`filter-pill${selectedTag === tag ? ' active' : ''}`}
+              onClick={() => setSelectedTag(tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+      </section>
 
-          return (
-            <article key={post.slug} id={post.slug} className="project-card">
-              <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-              />
-              <div className="article-meta">
+      <section className="blog-list" aria-label="Artigos publicados">
+        {filteredPosts.length === 0 ? (
+          <div className="post-card">
+            <p>Nenhum artigo encontrado para "{query}".</p>
+          </div>
+        ) : (
+          filteredPosts.map((post) => (
+            <article key={post.slug} className="post-card">
+              <div className="post-meta">
                 <span>Por {ENTITY.name}</span>
-                <span>·</span>
+                <span> · </span>
                 <time dateTime={post.datePublished}>{post.datePublished}</time>
+                <span> · </span>
+                <span>{post.readTime}</span>
               </div>
-              <h2>{post.title}</h2>
+              <h2>
+                <Link to={`/blog/${post.slug}`}>{post.title}</Link>
+              </h2>
               <p>{post.excerpt}</p>
-              <div className="tag-list">
-                {post.tags.map((tag) => (
-                  <span key={tag} className="tag">
-                    {tag}
-                  </span>
-                ))}
+              <div className="post-card-footer">
+                <div className="tag-list">
+                  {post.tags.map((tag) => (
+                    <span key={tag} className="tag">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                <Link to={`/blog/${post.slug}`} className="read-more">
+                  Ler artigo →
+                </Link>
               </div>
             </article>
-          );
-        })}
+          ))
+        )}
       </section>
     </article>
   );
