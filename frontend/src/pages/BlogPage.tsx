@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ENTITY } from '../config/seo';
-import { BlogPost, getAllPosts } from '../data/posts';
+import { BlogPost, fetchPosts, POSTS } from '../data/posts';
 
 export function BlogPage() {
-  const [posts, setPosts] = useState<BlogPost[]>(() => getAllPosts());
+  const [posts, setPosts] = useState<BlogPost[]>(POSTS);
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('Todos');
 
   useEffect(() => {
-    setPosts(getAllPosts());
+    let active = true;
+    fetchPosts().then((loaded) => {
+      if (active) setPosts(loaded);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const allTags = useMemo(() => {

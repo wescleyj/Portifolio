@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   BlogPost,
   BlogSection,
-  deletePostFromStore,
+  deletePostApi,
   estimateReadTime,
-  getAllPosts,
-  savePostToStore,
+  fetchPosts,
+  publishPost,
+  verifyStudioHash,
 } from '../data/posts';
 
-const SESSION_KEY = 'wj_studio_auth';
+const SESSION_HASH_KEY = 'wj_studio_hash';
 
 type BlockType = 'heading' | 'paragraph' | 'code' | 'image';
 
@@ -101,9 +102,7 @@ function sectionsToBlocks(sections: BlogSection[]): EditorBlock[] {
       });
     }
   }
-  return blocks.length > 0
-    ? blocks
-    : [{ id: '1', type: 'paragraph', value: '' }];
+  return blocks.length > 0 ? blocks : [{ id: '1', type: 'paragraph', value: '' }];
 }
 
 function parseRawTextToBlocks(rawText: string): EditorBlock[] {
@@ -205,7 +204,7 @@ function parseRawTextToBlocks(rawText: string): EditorBlock[] {
 }
 
 export function BlogStudioPage() {
-  const [authenticated, setAuthenticated] = useState(false);
+  const [studioHash, setStudioHash] = useState<string>('');
   const [credential, setCredential] = useState('');
   const [authError, setAuthError] = useState('');
 
@@ -220,13 +219,23 @@ export function BlogStudioPage() {
     { id: '2', type: 'paragraph', value: '' },
   ]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const authenticated = Boolean(studioHash);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (sessionStorage.getItem(SESSION_KEY) === '1') {
-      setAuthenticated(true);
+    const savedHash = sessionStorage.getItem(SESSION_HASH_KEY);
+    if (savedHash) {
+      verifyStudioHash(savedHash).then((ok) => {
+        if (ok) {
+          setStudioHash(savedHash);
+          fetchPosts().then(setPosts);
+        } else {
+          sessionStorage.removeItem(SESSION_HASH_KEY);
+        }
+      });
     }
-    setPosts(getAllPosts());
   }, []);
 
   useEffect(() => {
@@ -252,19 +261,15 @@ export function BlogStudioPage() {
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setAuthError('');
-    const expectedHash = (import.meta.env.VITE_STUDIO_HASH || '').trim().toLowerCase();
-    if (!expectedHash) {
-      setAuthError('Studio desativado: configure VITE_STUDIO_HASH no ambiente de build.');
-      return;
-    }
     const inputHash = await sha256Hex(credential);
-    if (inputHash === expectedHash) {
-      sessionStorage.setItem(SESSION_KEY, '1');
-      setAuthenticated(true);
+    const ok = await verifyStudioHash(inputHash);
+    if (ok) {
+      sessionStorage.setItem(SESSION_HASH_KEY, inputHash);
+      setStudioHash(inputHash);
       setCredential('');
-      setPosts(getAllPosts());
+      fetchPosts().then(setPosts);
     } else {
-      setAuthError('Credencial inválida.');
+      setAuthError('Credencial inválida ou STUDIO_HASH não configurado na VPS.');
     }
   }
 
@@ -273,6 +278,7 @@ export function BlogStudioPage() {
     setTitle('');
     setDescription('');
     setTagsInput('Engenharia de Software, Arquitetura');
+    setRawText('');
     setBlocks([
       { id: '1', type: 'heading', value: 'Introdução' },
       { id: '2', type: 'paragraph', value: '' },
@@ -290,13 +296,18 @@ export function BlogStudioPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleDeletePost(slug: string) {
-    deletePostFromStore(slug);
-    setPosts(getAllPosts());
-    if (editingSlug === slug) {
-      resetEditor();
+  async function handleDeletePost(slug: string) {
+    try {
+      await deletePostApi(slug, studioHash);
+      const updated = await fetchPosts();
+      setPosts(updated);
+      if (editingSlug === slug) {
+        resetEditor();
+      }
+      setStatusMsg('Artigo removido permanentemente do blog.');
+    } catch {
+      setStatusMsg('Erro ao remover artigo no servidor.');
     }
-    setStatusMsg('Artigo removido do blog.');
   }
 
   function addBlock(type: BlockType) {
@@ -326,32 +337,42 @@ export function BlogStudioPage() {
     [title, description, computedSections],
   );
 
-  function handlePublish(e: FormEvent) {
+  async function handlePublish(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const today = new Date().toISOString().slice(0, 10);
-    const existing = posts.find((p) => p.slug === computedSlug);
+    setSaving(true);
+    setStatusMsg(null);
 
-    const post: BlogPost = {
-      slug: computedSlug,
-      title: title.trim(),
-      description: description.trim() || title.trim(),
-      datePublished: existing?.datePublished ?? today,
-      dateModified: existing ? today : undefined,
-      readTime: computedReadTime,
-      tags: tagsInput
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
-      excerpt: description.trim() || title.trim(),
-      sections: computedSections,
-    };
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const existing = posts.find((p) => p.slug === computedSlug);
 
-    savePostToStore(post);
-    setPosts(getAllPosts());
-    setEditingSlug(post.slug);
-    setStatusMsg(`Artigo "${post.title}" salvo e publicado no blog!`);
+      const post: BlogPost = {
+        slug: computedSlug,
+        title: title.trim(),
+        description: description.trim() || title.trim(),
+        datePublished: existing?.datePublished ?? today,
+        dateModified: existing ? today : undefined,
+        readTime: computedReadTime,
+        tags: tagsInput
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        excerpt: description.trim() || title.trim(),
+        sections: computedSections,
+      };
+
+      await publishPost(post, studioHash);
+      const updated = await fetchPosts();
+      setPosts(updated);
+      setEditingSlug(post.slug);
+      setStatusMsg(`Artigo "${post.title}" publicado e visível para todos em /blog/${post.slug}!`);
+    } catch {
+      setStatusMsg('Erro ao salvar artigo no servidor.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (!authenticated) {
@@ -391,8 +412,8 @@ export function BlogStudioPage() {
         <p className="eyebrow">Studio Privado · {computedReadTime}</p>
         <h1>{editingSlug ? 'Editar Artigo' : 'Novo Artigo'}</h1>
         <p className="lead">
-          Crie, edite ou apague artigos diretamente no blog. O tempo de leitura e o link da página
-          são gerados automaticamente.
+          Crie, edite ou apague artigos diretamente no servidor. Todos os posts publicados ficam
+          visíveis publicamente para qualquer visitante.
         </p>
       </header>
 
@@ -574,8 +595,8 @@ export function BlogStudioPage() {
         </section>
 
         <div className="form-actions" style={{ marginTop: '1.75rem' }}>
-          <button type="submit" className="btn btn-primary">
-            {editingSlug ? 'Salvar alterações' : 'Publicar no blog'}
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Salvando...' : editingSlug ? 'Salvar alterações' : 'Publicar no blog'}
           </button>
           {editingSlug && (
             <button type="button" className="btn btn-secondary" onClick={resetEditor}>

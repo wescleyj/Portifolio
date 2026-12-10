@@ -1,13 +1,50 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
 import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
-import { getPostBySlug } from '../data/posts';
+import { BlogPost, fetchPostBySlug, getPostBySlug } from '../data/posts';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
-  const post = slug ? getPostBySlug(slug) : undefined;
+  const initialPost = slug ? getPostBySlug(slug) : undefined;
+  const [post, setPost] = useState<BlogPost | undefined>(initialPost);
+  const [loading, setLoading] = useState<boolean>(!initialPost && Boolean(slug));
+
+  useEffect(() => {
+    if (!slug) {
+      setPost(undefined);
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    const seed = getPostBySlug(slug);
+    setPost(seed);
+    setLoading(!seed);
+
+    fetchPostBySlug(slug).then((loaded) => {
+      if (!active) return;
+      setPost(loaded);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <article className="page-blog-post">
+        <header className="page-header">
+          <p className="eyebrow">Carregando</p>
+          <h1>Carregando artigo...</h1>
+        </header>
+      </article>
+    );
+  }
 
   if (!post) {
     return (

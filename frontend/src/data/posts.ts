@@ -64,10 +64,11 @@ export const POSTS: BlogPost[] = [
   },
 ];
 
-const STORAGE_KEY = 'wj_blog_posts_v1';
-const DELETED_KEY = 'wj_blog_deleted_v1';
-
-export function estimateReadTime(title: string, description: string, sections: BlogSection[]): string {
+export function estimateReadTime(
+  title: string,
+  description: string,
+  sections: BlogSection[],
+): string {
   const textParts = [title, description];
   for (const s of sections) {
     if (s.heading) textParts.push(s.heading);
@@ -83,104 +84,61 @@ export function estimateReadTime(title: string, description: string, sections: B
   return `${minutes} min de leitura`;
 }
 
-export function getAllPosts(): BlogPost[] {
-  if (typeof window === 'undefined') {
+export async function fetchPosts(): Promise<BlogPost[]> {
+  try {
+    const res = await fetch('/api/posts', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Failed to fetch posts');
+    const data = await res.json();
+    return Array.isArray(data) ? data : POSTS;
+  } catch {
     return POSTS;
   }
-
-  let customPosts: BlogPost[] = [];
-  let deletedSlugs: string[] = [];
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) customPosts = JSON.parse(raw);
-  } catch {
-    customPosts = [];
-  }
-
-  try {
-    const rawDel = localStorage.getItem(DELETED_KEY);
-    if (rawDel) deletedSlugs = JSON.parse(rawDel);
-  } catch {
-    deletedSlugs = [];
-  }
-
-  const deletedSet = new Set(deletedSlugs);
-  const bySlug = new Map<string, BlogPost>();
-
-  for (const post of POSTS) {
-    if (!deletedSet.has(post.slug)) {
-      bySlug.set(post.slug, post);
-    }
-  }
-
-  for (const post of customPosts) {
-    if (!deletedSet.has(post.slug)) {
-      bySlug.set(post.slug, post);
-    }
-  }
-
-  return Array.from(bySlug.values()).sort((a, b) =>
-    b.datePublished.localeCompare(a.datePublished),
-  );
 }
 
-export function savePostToStore(post: BlogPost): void {
-  if (typeof window === 'undefined') return;
-
-  let customPosts: BlogPost[] = [];
-  let deletedSlugs: string[] = [];
-
+export async function fetchPostBySlug(slug: string): Promise<BlogPost | undefined> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) customPosts = JSON.parse(raw);
+    const res = await fetch(`/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw new Error('Failed to fetch post');
+    return (await res.json()) as BlogPost;
   } catch {
-    customPosts = [];
+    return POSTS.find((p) => p.slug === slug);
   }
-
-  try {
-    const rawDel = localStorage.getItem(DELETED_KEY);
-    if (rawDel) deletedSlugs = JSON.parse(rawDel);
-  } catch {
-    deletedSlugs = [];
-  }
-
-  const filtered = customPosts.filter((p) => p.slug !== post.slug);
-  filtered.unshift(post);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-
-  const nextDeleted = deletedSlugs.filter((s) => s !== post.slug);
-  localStorage.setItem(DELETED_KEY, JSON.stringify(nextDeleted));
 }
 
-export function deletePostFromStore(slug: string): void {
-  if (typeof window === 'undefined') return;
+export async function verifyStudioHash(hash: string): Promise<boolean> {
+  const res = await fetch('/api/auth/verify', {
+    method: 'POST',
+    headers: { 'X-Studio-Hash': hash },
+  });
+  return res.ok;
+}
 
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const customPosts: BlogPost[] = JSON.parse(raw);
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(customPosts.filter((p) => p.slug !== slug)),
-      );
-    }
-  } catch {
-    // ignore
+export async function publishPost(post: BlogPost, hash: string): Promise<BlogPost> {
+  const res = await fetch('/api/posts', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Studio-Hash': hash,
+    },
+    body: JSON.stringify(post),
+  });
+  if (!res.ok) {
+    throw new Error('Falha ao publicar artigo no servidor.');
   }
+  return (await res.json()) as BlogPost;
+}
 
-  try {
-    const rawDel = localStorage.getItem(DELETED_KEY);
-    const deletedSlugs: string[] = rawDel ? JSON.parse(rawDel) : [];
-    if (!deletedSlugs.includes(slug)) {
-      deletedSlugs.push(slug);
-      localStorage.setItem(DELETED_KEY, JSON.stringify(deletedSlugs));
-    }
-  } catch {
-    // ignore
+export async function deletePostApi(slug: string, hash: string): Promise<void> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(slug)}`, {
+    method: 'DELETE',
+    headers: { 'X-Studio-Hash': hash },
+  });
+  if (!res.ok) {
+    throw new Error('Falha ao apagar artigo no servidor.');
   }
 }
 
 export function getPostBySlug(slug: string): BlogPost | undefined {
-  return getAllPosts().find((post) => post.slug === slug);
+  return POSTS.find((post) => post.slug === slug);
 }

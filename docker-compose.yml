@@ -1,4 +1,15 @@
 services:
+  blog-api:
+    container_name: blog-api
+    build: ./blog-api
+    restart: unless-stopped
+    environment:
+      STUDIO_HASH: ${VITE_STUDIO_HASH:-}
+    volumes:
+      - blog-data:/data
+    networks:
+      - vps2-network
+
   portifolio:
     container_name: portifolio
     build:
@@ -6,8 +17,13 @@ services:
       args:
         VITE_STUDIO_HASH: ${VITE_STUDIO_HASH:-}
     restart: unless-stopped
+    depends_on:
+      - blog-api
     networks:
       - vps2-network
+
+volumes:
+  blog-data:
 
 networks:
   vps2-network:
