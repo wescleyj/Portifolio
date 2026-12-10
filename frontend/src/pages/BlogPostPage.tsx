@@ -69,7 +69,13 @@ export function BlogPostPage() {
       <div className="article-full">
         {post.sections.map((section, index) => (
           <section key={section.heading ?? index} className="article-section">
-            {section.heading && <h2>{section.heading}</h2>}
+            {section.heading &&
+              (section.heading.trim().startsWith('$$') &&
+              section.heading.trim().endsWith('$$') ? (
+                <RichText text={section.heading} />
+              ) : (
+                <h2>{section.heading}</h2>
+              ))}
             {section.paragraphs.map((paragraph, pIndex) => (
               <RichText key={pIndex} text={paragraph} />
             ))}

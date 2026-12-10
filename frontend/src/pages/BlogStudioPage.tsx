@@ -147,6 +147,15 @@ function parseRawTextToBlocks(rawText: string): EditorBlock[] {
       return;
     }
 
+    if (trimmed.startsWith('$$') && trimmed.endsWith('$$')) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'paragraph',
+        value: trimmed,
+      });
+      return;
+    }
+
     const isSingleLine = !trimmed.includes('\n');
     const endsWithSentencePunctuation = /[.!?:]$/.test(trimmed);
     if (isSingleLine && trimmed.length <= 90 && !endsWithSentencePunctuation) {
