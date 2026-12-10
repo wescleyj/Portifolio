@@ -118,6 +118,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
   const chunksRef = useRef<string[]>([]);
   const chunkIndexRef = useRef<number>(0);
   const cancelledRef = useRef<boolean>(false);
+  const pausedRef = useRef<boolean>(false);
 
   const [aiOutput, setAiOutput] = useState<string>('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -127,6 +128,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
 
   function stopAllTts() {
     cancelledRef.current = true;
+    pausedRef.current = false;
     if (audioRef.current) {
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
@@ -170,12 +172,14 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     if (voice) utterance.voice = voice;
 
     utterance.onend = () => {
-      if (!cancelledRef.current) {
+      if (!cancelledRef.current && !pausedRef.current) {
         playSpeechFallbackChunk(index + 1);
       }
     };
     utterance.onerror = () => {
-      setTtsState('idle');
+      if (!pausedRef.current) {
+        setTtsState('idle');
+      }
     };
     window.speechSynthesis.speak(utterance);
   }
@@ -197,13 +201,13 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     audioRef.current = audio;
 
     audio.onended = () => {
-      if (!cancelledRef.current) {
+      if (!cancelledRef.current && !pausedRef.current) {
         playAudioChunk(index + 1);
       }
     };
 
     audio.onerror = () => {
-      if (cancelledRef.current) return;
+      if (cancelledRef.current || pausedRef.current) return;
       engineRef.current = 'speech';
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -214,7 +218,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     };
 
     audio.play().catch(() => {
-      if (cancelledRef.current) return;
+      if (cancelledRef.current || pausedRef.current) return;
       engineRef.current = 'speech';
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -231,6 +235,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     if (chunks.length === 0) return;
 
     cancelledRef.current = false;
+    pausedRef.current = false;
     chunksRef.current = chunks;
     chunkIndexRef.current = 0;
     engineRef.current = 'audio';
@@ -239,24 +244,26 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
   }
 
   function handlePauseResume() {
-    if (engineRef.current === 'audio' && audioRef.current) {
-      if (ttsState === 'speaking') {
+    if (ttsState === 'speaking') {
+      pausedRef.current = true;
+      setTtsState('paused');
+      if (engineRef.current === 'audio' && audioRef.current) {
         audioRef.current.pause();
-        setTtsState('paused');
-      } else if (ttsState === 'paused') {
-        audioRef.current.play().catch(() => setTtsState('idle'));
-        setTtsState('speaking');
+      } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
       return;
     }
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (ttsState === 'speaking') {
-        window.speechSynthesis.pause();
-        setTtsState('paused');
-      } else if (ttsState === 'paused') {
-        window.speechSynthesis.resume();
-        setTtsState('speaking');
+    if (ttsState === 'paused') {
+      pausedRef.current = false;
+      setTtsState('speaking');
+      if (engineRef.current === 'audio' && audioRef.current) {
+        audioRef.current.play().catch(() => {
+          if (!pausedRef.current) setTtsState('idle');
+        });
+      } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        playSpeechFallbackChunk(chunkIndexRef.current);
       }
     }
   }
