@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
+import { RichText } from '../components/RichText';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
 import { getPostBySlug } from '../data/posts';
 
@@ -70,7 +71,7 @@ export function BlogPostPage() {
           <section key={section.heading ?? index} className="article-section">
             {section.heading && <h2>{section.heading}</h2>}
             {section.paragraphs.map((paragraph, pIndex) => (
-              <p key={pIndex}>{paragraph}</p>
+              <RichText key={pIndex} text={paragraph} />
             ))}
             {section.code && (
               <pre className="code-block">

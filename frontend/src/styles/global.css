@@ -824,3 +824,45 @@ h3 {
   color: var(--text);
   line-height: 1.6;
 }
+
+/* Markdown & LaTeX rendering in articles */
+.rich-list {
+  margin: 0 0 1rem;
+  padding-left: 1.35rem;
+  color: var(--text-muted);
+}
+
+.rich-list li {
+  margin-bottom: 0.4rem;
+}
+
+.article-section code,
+.rich-list code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--surface-hover);
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.article-section pre.code-block code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: none;
+}
+
+.math-block,
+.math-display {
+  display: block;
+  overflow-x: auto;
+  margin: 1rem 0;
+  padding: 0.6rem 0;
+  text-align: center;
+}
+
+.math-fallback {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
