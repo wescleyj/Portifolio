@@ -209,6 +209,14 @@ export function BlogPostPage() {
             </a>
             <a
               className="btn btn-secondary"
+              href={`https://x.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(url)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              X ↗
+            </a>
+            <a
+              className="btn btn-secondary"
               href={`https://wa.me/?text=${encodeURIComponent(`${post.title} — ${url}`)}`}
               target="_blank"
               rel="noopener noreferrer"
