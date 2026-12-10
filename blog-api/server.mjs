@@ -119,9 +119,61 @@ function readJsonBody(req) {
   });
 }
 
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function buildSitemapXml(posts) {
+  const staticRoutes = [
+    { loc: 'https://wescley.dev/', lastmod: '2026-12-10', changefreq: 'weekly', priority: '1.0' },
+    { loc: 'https://wescley.dev/sobre', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.9' },
+    { loc: 'https://wescley.dev/projetos', lastmod: '2026-12-10', changefreq: 'weekly', priority: '0.9' },
+    { loc: 'https://wescley.dev/blog', lastmod: '2026-12-10', changefreq: 'weekly', priority: '0.8' },
+    { loc: 'https://wescley.dev/contato', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.8' },
+  ];
+
+  const postRoutes = posts.map((post) => ({
+    loc: `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`,
+    lastmod: String(post.dateModified || post.datePublished || '2026-12-10'),
+    changefreq: 'monthly',
+    priority: '0.7',
+  }));
+
+  const urls = [...staticRoutes, ...postRoutes]
+    .map(
+      (u) => `  <url>
+    <loc>${escapeXml(u.loc)}</loc>
+    <lastmod>${escapeXml(u.lastmod)}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`,
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`;
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/sitemap.xml') {
+    const xml = buildSitemapXml(readPosts());
+    res.writeHead(200, {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+    });
+    return res.end(xml);
+  }
 
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { ok: true });
