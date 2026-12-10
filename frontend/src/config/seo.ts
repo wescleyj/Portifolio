@@ -74,28 +74,28 @@ export const ENTITY = {
 
 export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
-    title: 'Wescley Júnior — Desenvolvedor de Software & Engenharia de Computação',
+    title: 'Wescley Júnior — Desenvolvedor de Software & Computação',
     description:
       'Portfólio de Wescley Júnior: Engenharia de Computação na UFCIMG (ex-CEFET-MG), estagiário na EloGroup e Diretor de Projetos na Commit Jr.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
-    title: 'Sobre Wescley Júnior Gonçalves Navarro — UFCIMG (antigo CEFET-MG), EloGroup & Commit Jr.',
+    title: 'Sobre Wescley Júnior — UFCIMG, EloGroup & Commit Jr.',
     description:
       'Biografia técnica de Wescley Júnior: UFCIMG (antigo CEFET-MG), EloGroup, Commit Jr. e stack em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
   '/projetos': {
-    title: 'Projetos — Wescley Júnior | Engenharia de Software & Sistemas',
+    title: 'Projetos — Wescley Júnior | Engenharia de Software',
     description:
       'Projetos de engenharia de software de Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
     canonical: `${SITE_URL}/projetos`,
     ogType: 'website',
   },
   '/blog': {
-    title: 'Artigos Técnicos — Wescley Júnior | Engenharia de Computação',
+    title: 'Blog Técnico — Wescley Júnior | Computação',
     description:
       'Artigos técnicos sobre engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
     canonical: `${SITE_URL}/blog`,

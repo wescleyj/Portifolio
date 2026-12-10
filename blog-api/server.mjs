@@ -220,22 +220,22 @@ const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
 
-  if (req.method === 'GET' && pathname === '/sitemap.xml') {
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/sitemap.xml') {
     const xml = buildSitemapXml(readPosts());
     res.writeHead(200, {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
     });
-    return res.end(xml);
+    return res.end(req.method === 'HEAD' ? undefined : xml);
   }
 
-  if (req.method === 'GET' && pathname === '/rss.xml') {
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/rss.xml') {
     const rss = buildRssXml(readPosts());
     res.writeHead(200, {
       'Content-Type': 'application/rss+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
     });
-    return res.end(rss);
+    return res.end(req.method === 'HEAD' ? undefined : rss);
   }
 
   if (req.method === 'GET' && pathname === '/api/health') {
