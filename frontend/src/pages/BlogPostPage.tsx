@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
+import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
 import { getPostBySlug } from '../data/posts';
@@ -79,11 +80,7 @@ export function BlogPostPage() {
             {section.paragraphs.map((paragraph, pIndex) => (
               <RichText key={pIndex} text={paragraph} />
             ))}
-            {section.code && (
-              <pre className="code-block">
-                <code>{section.code}</code>
-              </pre>
-            )}
+            {section.code && <CodeBlock code={section.code} />}
             {section.image && (
               <figure className="article-figure">
                 <img src={section.image.url} alt={section.image.alt} loading="lazy" />
