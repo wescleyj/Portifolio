@@ -5,7 +5,16 @@ import path from 'node:path';
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
+const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
 const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
+
+const MIME_TYPES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
 
 const SEED_POSTS = [
   {
@@ -103,7 +112,7 @@ function readJsonBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 2 * 1024 * 1024) {
+      if (raw.length > 8 * 1024 * 1024) {
         reject(new Error('Payload too large'));
         req.destroy();
       }
@@ -184,6 +193,48 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
     }
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/uploads/')) {
+    const filename = decodeURIComponent(pathname.slice('/api/uploads/'.length));
+    if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      return sendJson(res, 400, { error: 'Invalid filename' });
+    }
+    const filePath = path.join(UPLOADS_DIR, filename);
+    if (!fs.existsSync(filePath)) {
+      return sendJson(res, 404, { error: 'Not found' });
+    }
+    const ext = path.extname(filename).slice(1).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+    return fs.createReadStream(filePath).pipe(res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/uploads') {
+    if (!isAuthorized(req)) {
+      return sendJson(res, 401, { error: 'Unauthorized' });
+    }
+    try {
+      const body = await readJsonBody(req);
+      const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
+      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        return sendJson(res, 400, { error: 'Formato de imagem inválido (use PNG, JPG, WEBP ou GIF).' });
+      }
+      const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 5 * 1024 * 1024) {
+        return sendJson(res, 400, { error: 'Imagem excede 5 MB.' });
+      }
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+      const filename = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+      return sendJson(res, 200, { url: `/api/uploads/${filename}` });
+    } catch (err) {
+      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+    }
   }
 
   if (req.method === 'GET' && pathname === '/api/posts') {

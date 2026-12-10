@@ -139,6 +139,32 @@ export async function deletePostApi(slug: string, hash: string): Promise<void> {
   }
 }
 
+export async function uploadImageApi(file: File, hash: string): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch('/api/uploads', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Studio-Hash': hash,
+    },
+    body: JSON.stringify({ dataUrl }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Falha ao subir imagem.');
+  }
+
+  const data = (await res.json()) as { url: string };
+  return data.url;
+}
+
 export function getPostBySlug(slug: string): BlogPost | undefined {
   return POSTS.find((post) => post.slug === slug);
 }

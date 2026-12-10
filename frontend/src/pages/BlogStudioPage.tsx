@@ -7,6 +7,7 @@ import {
   estimateReadTime,
   fetchPosts,
   publishPost,
+  uploadImageApi,
   verifyStudioHash,
 } from '../data/posts';
 
@@ -227,6 +228,7 @@ export function BlogStudioPage() {
   const [saving, setSaving] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const authenticated = Boolean(studioHash);
 
@@ -637,21 +639,66 @@ export function BlogStudioPage() {
                 )}
 
                 {block.type === 'image' && (
-                  <div className="form-grid">
-                    <input
-                      type="url"
-                      className="search-input"
-                      placeholder="URL da imagem (https://...)"
-                      value={block.value}
-                      onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-                    />
-                    <input
-                      type="text"
-                      className="search-input"
-                      placeholder="Legenda / Alt text"
-                      value={block.alt ?? ''}
-                      onChange={(e) => updateBlock(block.id, { alt: e.target.value })}
-                    />
+                  <div style={{ display: 'grid', gap: '0.75rem' }}>
+                    <div className="form-grid">
+                      <input
+                        type="text"
+                        className="search-input"
+                        placeholder="URL da imagem ou envie um arquivo abaixo"
+                        value={block.value}
+                        onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+                      />
+                      <input
+                        type="text"
+                        className="search-input"
+                        placeholder="Legenda / Alt text"
+                        value={block.alt ?? ''}
+                        onChange={(e) => updateBlock(block.id, { alt: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                      <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+                        {uploadingId === block.id ? 'Enviando...' : 'Subir imagem (PNG/JPG/WEBP/GIF)'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          hidden
+                          disabled={uploadingId === block.id}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            setUploadingId(block.id);
+                            setStatusMsg(null);
+                            try {
+                              const url = await uploadImageApi(file, studioHash);
+                              updateBlock(block.id, {
+                                value: url,
+                                alt: block.alt || file.name.replace(/\.[^.]+$/, ''),
+                              });
+                              setStatusMsg('Imagem enviada para o servidor com sucesso.');
+                            } catch (err) {
+                              setStatusMsg(
+                                err instanceof Error ? err.message : 'Erro ao enviar imagem.',
+                              );
+                            } finally {
+                              setUploadingId(null);
+                            }
+                          }}
+                        />
+                      </label>
+                      {block.value && (
+                        <img
+                          src={block.value}
+                          alt={block.alt || 'Pré-visualização'}
+                          style={{
+                            maxHeight: '72px',
+                            border: '1px solid var(--border)',
+                            objectFit: 'cover',
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
