@@ -10,7 +10,7 @@ export function HomePage() {
         <p className="lead">
           <strong>{ENTITY.name}</strong> é estudante de{' '}
           <strong>Engenharia de Computação na UFCIMG (antigo CEFET-MG)</strong>,{' '}
-          <strong>estagiário em desenvolvimento na ELogroup</strong>, desenvolvedor de software com
+          <strong>estagiário em desenvolvimento na EloGroup</strong>, desenvolvedor de software com
           experiência em <strong>Python, Java, Linguagem C e desenvolvimento web</strong>, e atua
           como <strong>Diretor de Projetos na Commit Jr.</strong>
         </p>
@@ -59,7 +59,7 @@ export function HomePage() {
           <li>
             <Link to="/sobre">
               <strong>/sobre</strong> — Biografia completa, formação na UFCIMG (antigo CEFET-MG),
-              estágio na ELogroup, atuação na Commit Jr. e links verificados.
+              estágio na EloGroup, atuação na Commit Jr. e links verificados.
             </Link>
           </li>
           <li>

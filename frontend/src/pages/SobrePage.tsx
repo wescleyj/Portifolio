@@ -14,7 +14,7 @@ export function SobrePage() {
           <strong>Wescley Júnior Gonçalves Navarro</strong> é estudante de{' '}
           <strong>Engenharia de Computação</strong> na <strong>UFCIMG</strong> (antigo{' '}
           <strong>CEFET-MG</strong> — Centro Federal de Educação Tecnológica de Minas Gerais),{' '}
-          <strong>estagiário em desenvolvimento na ELogroup</strong> e{' '}
+          <strong>estagiário em desenvolvimento na EloGroup</strong> e{' '}
           <strong>Diretor de Projetos na Commit Jr.</strong>, empresa júnior vinculada à área de
           computação.
         </p>
@@ -41,7 +41,7 @@ export function SobrePage() {
           <div className="card">
             <h3>Experiência Profissional &amp; Liderança</h3>
             <p>
-              <strong>Estagiário em Desenvolvimento na ELogroup</strong> e{' '}
+              <strong>Estagiário em Desenvolvimento na EloGroup</strong> e{' '}
               <strong>Diretor de Projetos na Commit Jr.</strong>, atuando no desenvolvimento de
               software, gestão de times técnicos, escopo e entrega de sistemas para clientes.
             </p>

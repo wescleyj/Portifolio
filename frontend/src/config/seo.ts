@@ -26,7 +26,7 @@ export const ENTITY = {
   url: SITE_URL,
   jobTitle: 'Estagiário em Desenvolvimento de Software e Diretor de Projetos',
   description:
-    'Estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na ELogroup, desenvolvedor de software (Java, Python, C e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
+    'Estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
   alumniOf: {
     '@type': 'CollegeOrUniversity',
     name: 'UFCIMG (antigo CEFET-MG — Centro Federal de Educação Tecnológica de Minas Gerais)',
@@ -38,7 +38,7 @@ export const ENTITY = {
   },
   worksFor: {
     '@type': 'Organization',
-    name: 'ELogroup',
+    name: 'EloGroup',
   },
   memberOf: {
     '@type': 'Organization',
@@ -76,14 +76,14 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
     title: 'Wescley Júnior — Desenvolvedor de Software & Engenharia de Computação',
     description:
-      'Portfólio oficial de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na ELogroup, Diretor de Projetos na Commit Jr. e desenvolvedor (Java, Python, C, Web).',
+      'Portfólio oficial de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, Diretor de Projetos na Commit Jr. e desenvolvedor (Java, Python, C, Web).',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
-    title: 'Sobre Wescley Júnior Gonçalves Navarro — UFCIMG (antigo CEFET-MG), ELogroup & Commit Jr.',
+    title: 'Sobre Wescley Júnior Gonçalves Navarro — UFCIMG (antigo CEFET-MG), EloGroup & Commit Jr.',
     description:
-      'Biografia técnica de Wescley Júnior Gonçalves Navarro: formação em Engenharia de Computação na UFCIMG (antigo CEFET-MG), estágio em desenvolvimento na ELogroup, diretoria de projetos na Commit Jr. e stack em Java, Python, C e web.',
+      'Biografia técnica de Wescley Júnior Gonçalves Navarro: formação em Engenharia de Computação na UFCIMG (antigo CEFET-MG), estágio em desenvolvimento na EloGroup, diretoria de projetos na Commit Jr. e stack em Java, Python, C e web.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },

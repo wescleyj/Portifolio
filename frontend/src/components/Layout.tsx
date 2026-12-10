@@ -42,7 +42,7 @@ export function Layout({ children }: LayoutProps) {
           <div>
             <p className="footer-name">{ENTITY.name}</p>
             <p className="footer-tagline">
-              Engenharia de Computação (UFCIMG, antigo CEFET-MG) · Estagiário na ELogroup · Diretor de Projetos na Commit Jr.
+              Engenharia de Computação (UFCIMG, antigo CEFET-MG) · Estagiário na EloGroup · Diretor de Projetos na Commit Jr.
             </p>
           </div>
           <ul className="footer-links" aria-label="Perfis oficiais">
