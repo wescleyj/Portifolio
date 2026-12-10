@@ -1,0 +1,22 @@
+# Dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# Future Django REST backend artifacts
+backend/.venv/
+backend/venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+backend/db.sqlite3
+backend/staticfiles/
+backend/media/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Strategic documents (keep local only)
+*.pdf

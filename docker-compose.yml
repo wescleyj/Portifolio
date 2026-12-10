@@ -1,0 +1,11 @@
+services:
+  portifolio:
+    container_name: portifolio
+    build: ./frontend
+    restart: unless-stopped
+    networks:
+      - vps2-network
+
+networks:
+  vps2-network:
+    external: true

@@ -1,0 +1,58 @@
+# Portfólio — Wescley Júnior (`wescley.dev`)
+
+Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, estruturado com React (Vite + TypeScript + SSG) para entrega de HTML estático pré-renderizado, SEO de Entidade (`Schema.org` JSON-LD) e GEO (`robots.txt` e `llms.txt`).
+
+## Estrutura
+
+```text
+.
+├── .github/workflows/deploy.yml  # CI/CD (validação de build SSG + deploy via SSH)
+├── docker-compose.yml            # Container Nginx na rede externa vps2-network
+└── frontend/                     # Aplicação React + Vite + pré-renderização estática
+    ├── public/
+    │   ├── robots.txt
+    │   ├── llms.txt
+    │   └── sitemap.xml
+    ├── src/
+    │   ├── config/seo.ts         # Metadados por rota e JSON-LD (ProfilePage/Person/BlogPosting)
+    │   ├── components/
+    │   ├── pages/
+    │   ├── entry-server.tsx
+    │   └── main.tsx
+    ├── prerender.mjs
+    ├── nginx.conf
+    └── Dockerfile
+```
+
+> Um futuro `backend/` em Django REST Framework pode ser adicionado diretamente na raiz do repositório ao lado de `frontend/`, integrando-o ao `docker-compose.yml`.
+
+## Desenvolvimento Local
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Para testar o build completo com pré-renderização SSG:
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+## CI/CD (GitHub Actions -> VPS)
+
+Todo `push` na branch `main` executa:
+1. Job `build`: instala dependências e valida `npm run build` (client + SSR + `prerender.mjs`).
+2. Job `deploy`: conecta na VPS via SSH, atualiza `/opt/portifolio` com `origin/main` e reconstrói o container (`docker compose up -d --build --remove-orphans`).
+
+### Secrets necessários no GitHub (`Settings > Secrets and variables > Actions`)
+
+| Secret | Descrição |
+| :--- | :--- |
+| `VPS_HOST` | IP público ou hostname da VPS |
+| `VPS_USER` | Usuário SSH na VPS (ex.: `ubuntu`) |
+| `VPS_SSH_KEY` | Conteúdo da chave privada SSH dedicada (ex.: `~/.ssh/github_actions_portifolio`) |
+| `VPS_PORT` | *(Opcional)* Porta SSH, padrão `22` |

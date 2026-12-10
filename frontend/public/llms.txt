@@ -1,0 +1,16 @@
+# Wescley Júnior Gonçalves Navarro
+
+> Portfólio oficial e base de conhecimento de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação no CEFET-MG, desenvolvedor de software (Java, Python, C e desenvolvimento web) e Diretor de Projetos na Commit Jr.
+
+## Sobre e Identidade
+- [Página Inicial](https://wescley.dev/): Visão geral, apresentação profissional e projetos em destaque.
+- [Sobre Wescley Júnior](https://wescley.dev/sobre): Biografia completa, formação no CEFET-MG, atuação na Commit Jr. e habilidades técnicas.
+
+## Projetos e Produção Técnica
+- [Portfólio de Projetos](https://wescley.dev/projetos): Estudos de caso de sistemas desenvolvidos, arquitetura e repositórios.
+- [Artigos Técnicos](https://wescley.dev/blog): Publicações autorais sobre Engenharia de Computação, desenvolvimento web e programação.
+
+## Perfis Oficiais Verificados
+- [LinkedIn](https://www.linkedin.com/in/[seu-usuario-linkedin]): Trajetória profissional e acadêmica.
+- [GitHub](https://github.com/[seu-usuario-github]): Código-fonte, projetos open source e contribuições.
+- [Currículo Lattes](http://lattes.cnpq.br/[seu-id-lattes]): Registro acadêmico oficial no CNPq.
