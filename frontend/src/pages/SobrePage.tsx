@@ -12,8 +12,9 @@ export function SobrePage() {
         <h2 id="bio-heading">Biografia</h2>
         <p>
           <strong>Wescley Júnior Gonçalves Navarro</strong> é estudante de{' '}
-          <strong>Engenharia de Computação</strong> no Centro Federal de Educação Tecnológica de
-          Minas Gerais (<strong>CEFET-MG</strong>) e atua como desenvolvedor de software e{' '}
+          <strong>Engenharia de Computação</strong> na <strong>UFCIMG</strong> (antigo{' '}
+          <strong>CEFET-MG</strong> — Centro Federal de Educação Tecnológica de Minas Gerais),{' '}
+          <strong>estagiário em desenvolvimento na ELogroup</strong> e{' '}
           <strong>Diretor de Projetos na Commit Jr.</strong>, empresa júnior vinculada à área de
           computação.
         </p>
@@ -32,22 +33,25 @@ export function SobrePage() {
           <div className="card">
             <h3>Formação Acadêmica</h3>
             <p>
-              Graduando em <strong>Engenharia de Computação</strong> no{' '}
-              <strong>CEFET-MG</strong> (Centro Federal de Educação Tecnológica de Minas Gerais).
+              Graduando em <strong>Engenharia de Computação</strong> na{' '}
+              <strong>UFCIMG</strong> (antigo <strong>CEFET-MG</strong> — Centro Federal de
+              Educação Tecnológica de Minas Gerais).
             </p>
           </div>
           <div className="card">
-            <h3>Experiência de Liderança</h3>
+            <h3>Experiência Profissional &amp; Liderança</h3>
             <p>
-              <strong>Diretor de Projetos na Commit Jr.</strong>, responsável pela gestão de times
-              de desenvolvimento, escopo técnico e entrega de sistemas para clientes.
+              <strong>Estagiário em Desenvolvimento na ELogroup</strong> e{' '}
+              <strong>Diretor de Projetos na Commit Jr.</strong>, atuando no desenvolvimento de
+              software, gestão de times técnicos, escopo e entrega de sistemas para clientes.
             </p>
           </div>
           <div className="card">
             <h3>Stack Tecnológica</h3>
             <p>
-              Java, Python (Django REST), Linguagem C, TypeScript, React (Vite), HTML/CSS, SQL,
-              Git, Linux e Docker.
+              C, Java, Python (Django REST), JavaScript, TypeScript, React (Vite), Vue.js,
+              Verilog, Shell Script, HTML/CSS, SQL, WordPress, n8n, Figma, Git, Linux, Docker e
+              metodologias ágeis (Scrum/Kanban).
             </p>
           </div>
         </div>

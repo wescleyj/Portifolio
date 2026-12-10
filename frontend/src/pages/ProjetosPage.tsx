@@ -20,19 +20,63 @@ const PROJECTS: ProjectItem[] = [
     architecture:
       'Frontend em React + Vite com build SSG via StaticRouter, dados estruturados Schema.org (ProfilePage + Person), robots.txt e llms.txt servidos via Nginx atrás de Caddy.',
     stack: ['React', 'Vite', 'TypeScript', 'SSG', 'Schema.org', 'Docker'],
-    repoUrl: ENTITY.socialProfiles.github,
+    repoUrl: 'https://github.com/wescleyj/Portifolio',
     demoUrl: 'https://wescley.dev',
   },
   {
-    title: 'Template de Estudo de Caso — API + Frontend',
+    title: 'Rede Social MVP',
     summary:
-      'Estrutura pronta para documentação de sistemas completos integrando Django REST Framework no backend e React no frontend.',
+      'Plataforma de rede social moderna e responsiva desenvolvida com Django REST Framework no backend e React (Vite) no frontend.',
     problem:
-      'Descreva aqui o problema real de negócio ou engenharia resolvido pelo projeto (substitua pelos seus projetos reais).',
+      'Construir uma aplicação web completa e desacoplada com autenticação, feed, interações entre usuários e API RESTful.',
     architecture:
-      'API RESTful com autenticação, modelagem relacional e frontend desacoplado em React.',
-    stack: ['Python', 'Django REST', 'React', 'PostgreSQL', 'Docker'],
-    repoUrl: ENTITY.socialProfiles.github,
+      'Backend em Python com Django REST Framework expondo endpoints REST e frontend SPA em React (Vite) + JavaScript.',
+    stack: ['Python', 'Django REST', 'React', 'Vite', 'JavaScript'],
+    repoUrl: 'https://github.com/wescleyj/Rede-social-MVP',
+  },
+  {
+    title: 'Lumiere — Plataforma de Gerenciamento de Filmes',
+    summary:
+      'Plataforma web e banco de dados relacional para gerenciamento de filmes on-line (streaming), desenvolvida para as disciplinas de BD I e LBD I na UFCIMG (antigo CEFET-MG).',
+    problem:
+      'Modelar e integrar um banco de dados relacional consistente com uma interface web para catálogo, usuários e gerenciamento de mídia.',
+    architecture:
+      'Aplicação web em JavaScript integrada a banco de dados relacional com modelagem SQL normalizada.',
+    stack: ['JavaScript', 'SQL', 'Banco de Dados Relacional', 'Web'],
+    repoUrl: 'https://github.com/wescleyj/Lumiere',
+  },
+  {
+    title: 'Autonomous Robot Vision (C)',
+    summary:
+      'Sistema de processamento de imagens em Linguagem C para navegação autônoma de robô, utilizando algoritmos de pattern matching (DFA/KMP).',
+    problem:
+      'Analisar geometria de pista e detectar obstáculos físicos com baixo overhead computacional em sistemas embarcados/baixo nível.',
+    architecture:
+      'Implementação em C puro com autômatos finitos determinísticos (DFA) e algoritmo Knuth-Morris-Pratt (KMP) para reconhecimento de padrões.',
+    stack: ['Linguagem C', 'Visão Computacional', 'DFA', 'KMP', 'Algoritmos'],
+    repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
+  },
+  {
+    title: 'Processador MIPS 32-bits Monociclo',
+    summary:
+      'Implementação em Verilog de um processador MIPS 32-bit monociclo cobrindo todo o datapath.',
+    problem:
+      'Projetar e simular em hardware a execução completa de instruções MIPS em ciclo único.',
+    architecture:
+      'Descrição de hardware em Verilog incluindo Control Unit, ALU, Register File e gerenciamento de Instruction/Data Memory.',
+    stack: ['Verilog', 'Arquitetura de Computadores', 'MIPS', 'Hardware'],
+    repoUrl: 'https://github.com/wescleyj/Processador-MIPS-32bits-Monociclo',
+  },
+  {
+    title: 'Vila da Folha — Gestão em Java',
+    summary:
+      'Aplicação desktop desenvolvida em Java (Swing) para gerenciamento de moradores e missões utilizando arquitetura MVC.',
+    problem:
+      'Estruturar uma aplicação desktop orientada a objetos com separação clara de responsabilidades e persistência local.',
+    architecture:
+      'Java Swing seguindo o padrão Model-View-Controller (MVC) com persistência de dados em arquivos CSV.',
+    stack: ['Java', 'Java Swing', 'MVC', 'CSV'],
+    repoUrl: 'https://github.com/wescleyj/VilaDaFolha',
   },
 ];
 

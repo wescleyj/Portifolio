@@ -9,7 +9,8 @@ export function HomePage() {
         <h1>Wescley Júnior — Desenvolvedor de Software &amp; Engenharia de Computação</h1>
         <p className="lead">
           <strong>{ENTITY.name}</strong> é estudante de{' '}
-          <strong>Engenharia de Computação no CEFET-MG</strong>, desenvolvedor de software com
+          <strong>Engenharia de Computação na UFCIMG (antigo CEFET-MG)</strong>,{' '}
+          <strong>estagiário em desenvolvimento na ELogroup</strong>, desenvolvedor de software com
           experiência em <strong>Python, Java, Linguagem C e desenvolvimento web</strong>, e atua
           como <strong>Diretor de Projetos na Commit Jr.</strong>
         </p>
@@ -39,7 +40,7 @@ export function HomePage() {
             <p>
               Base sólida em algoritmos, estruturas de dados e programação de sistemas utilizando{' '}
               <strong>Java</strong>, <strong>Python</strong> e <strong>Linguagem C</strong> na
-              graduação do CEFET-MG.
+              graduação da UFCIMG (antigo CEFET-MG).
             </p>
           </div>
           <div className="card">
@@ -57,8 +58,8 @@ export function HomePage() {
         <ul className="hub-list">
           <li>
             <Link to="/sobre">
-              <strong>/sobre</strong> — Biografia completa, formação no CEFET-MG, atuação na Commit
-              Jr. e links verificados.
+              <strong>/sobre</strong> — Biografia completa, formação na UFCIMG (antigo CEFET-MG),
+              estágio na ELogroup, atuação na Commit Jr. e links verificados.
             </Link>
           </li>
           <li>
