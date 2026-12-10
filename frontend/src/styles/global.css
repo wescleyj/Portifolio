@@ -762,3 +762,20 @@ h3 {
   padding: 0;
   border: none;
 }
+
+.block-type-select {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.55rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.block-type-select:focus {
+  border-color: var(--border-strong);
+  outline: none;
+}

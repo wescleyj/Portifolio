@@ -106,6 +106,95 @@ function sectionsToBlocks(sections: BlogSection[]): EditorBlock[] {
     : [{ id: '1', type: 'paragraph', value: '' }];
 }
 
+function parseRawTextToBlocks(rawText: string): EditorBlock[] {
+  const blocks: EditorBlock[] = [];
+  let counter = 1;
+  const codeFenceRegex = /```[^\n]*\n([\s\S]*?)```/g;
+  let lastIndex = 0;
+
+  const pushTextChunk = (chunk: string) => {
+    const trimmed = chunk.trim();
+    if (!trimmed) return;
+
+    const mdImageMatch = trimmed.match(/^!\[(.*?)\]\((https?:\/\/\S+)\)$/);
+    if (mdImageMatch) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'image',
+        value: mdImageMatch[2].trim(),
+        alt: mdImageMatch[1].trim(),
+      });
+      return;
+    }
+
+    if (/^https?:\/\/\S+\.(png|jpe?g|webp|gif|svg)(\?\S*)?$/i.test(trimmed)) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'image',
+        value: trimmed,
+        alt: '',
+      });
+      return;
+    }
+
+    const mdHeadingMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
+    if (mdHeadingMatch) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'heading',
+        value: mdHeadingMatch[1].trim(),
+      });
+      return;
+    }
+
+    const isSingleLine = !trimmed.includes('\n');
+    const endsWithSentencePunctuation = /[.!?:]$/.test(trimmed);
+    if (isSingleLine && trimmed.length <= 90 && !endsWithSentencePunctuation) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'heading',
+        value: trimmed,
+      });
+      return;
+    }
+
+    blocks.push({
+      id: `auto-${Date.now()}-${counter++}`,
+      type: 'paragraph',
+      value: trimmed,
+    });
+  };
+
+  const processPlainSegment = (segment: string) => {
+    const parts = segment.split(/\n\s*\n+/);
+    for (const part of parts) {
+      pushTextChunk(part);
+    }
+  };
+
+  let match: RegExpExecArray | null;
+  while ((match = codeFenceRegex.exec(rawText)) !== null) {
+    if (match.index > lastIndex) {
+      processPlainSegment(rawText.slice(lastIndex, match.index));
+    }
+    const codeBody = match[1].replace(/\n$/, '');
+    if (codeBody.trim()) {
+      blocks.push({
+        id: `auto-${Date.now()}-${counter++}`,
+        type: 'code',
+        value: codeBody,
+      });
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < rawText.length) {
+    processPlainSegment(rawText.slice(lastIndex));
+  }
+
+  return blocks;
+}
+
 export function BlogStudioPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [credential, setCredential] = useState('');
@@ -116,6 +205,7 @@ export function BlogStudioPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('Engenharia de Software, Arquitetura');
+  const [rawText, setRawText] = useState('');
   const [blocks, setBlocks] = useState<EditorBlock[]>([
     { id: '1', type: 'heading', value: 'Introdução' },
     { id: '2', type: 'paragraph', value: '' },
@@ -334,6 +424,41 @@ export function BlogStudioPage() {
           </div>
         </section>
 
+        <section className="prose" aria-labelledby="raw-text-heading">
+          <h2 id="raw-text-heading">Texto Corrido (Auto-formatação)</h2>
+          <p>
+            Escreva ou cole o artigo completo separando seções por linha em branco. Linhas curtas
+            sem ponto final viram subtítulos, blocos com <code>```</code> viram código e URLs de
+            imagem viram blocos de imagem.
+          </p>
+          <div className="form-field" style={{ marginTop: '0.75rem' }}>
+            <textarea
+              rows={8}
+              className="search-input"
+              placeholder={'Introdução\n\nPrimeiro parágrafo do artigo...\n\n```ts\nconsole.log("exemplo");\n```'}
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+            />
+          </div>
+          <div className="form-actions" style={{ marginTop: '0.75rem' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                const parsed = parseRawTextToBlocks(rawText);
+                if (parsed.length > 0) {
+                  setBlocks(parsed);
+                  setStatusMsg(
+                    `Texto convertido em ${parsed.length} bloco(s). Você pode ajustar qualquer tipo abaixo.`,
+                  );
+                }
+              }}
+            >
+              Auto-formatar em blocos
+            </button>
+          </div>
+        </section>
+
         <section className="studio-blocks">
           <div className="studio-toolbar">
             <button type="button" className="btn btn-secondary" onClick={() => addBlock('heading')}>
@@ -358,9 +483,24 @@ export function BlogStudioPage() {
             {blocks.map((block, idx) => (
               <div key={block.id} className="studio-block">
                 <div className="studio-block-header">
-                  <span className="eyebrow">
-                    #{idx + 1} · {block.type.toUpperCase()}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <span className="eyebrow" style={{ margin: 0 }}>
+                      #{idx + 1}
+                    </span>
+                    <select
+                      className="block-type-select"
+                      aria-label={`Tipo do bloco ${idx + 1}`}
+                      value={block.type}
+                      onChange={(e) =>
+                        updateBlock(block.id, { type: e.target.value as BlockType })
+                      }
+                    >
+                      <option value="heading">Subtítulo</option>
+                      <option value="paragraph">Parágrafo</option>
+                      <option value="code">Código</option>
+                      <option value="image">Imagem</option>
+                    </select>
+                  </div>
                   <button
                     type="button"
                     className="btn-link"
