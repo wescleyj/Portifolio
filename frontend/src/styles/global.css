@@ -976,6 +976,34 @@ html[data-high-contrast='true'] :focus-visible {
   outline: 2px solid #ffff00;
 }
 
+html[data-high-contrast='true'] .btn-primary,
+html[data-high-contrast='true'] a.btn-primary {
+  background: #ffff00;
+  color: #000000;
+  border-color: #ffff00;
+}
+
+html[data-high-contrast='true'] .btn-primary:hover,
+html[data-high-contrast='true'] a.btn-primary:hover {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+html[data-high-contrast='true'] .btn-secondary,
+html[data-high-contrast='true'] a.btn-secondary {
+  background: #000000;
+  color: #ffff00;
+  border-color: #ffff00;
+}
+
+html[data-high-contrast='true'] .btn-secondary:hover,
+html[data-high-contrast='true'] a.btn-secondary:hover {
+  background: #ffff00;
+  color: #000000;
+  border-color: #ffff00;
+}
+
 /* Functional LGPD cookie banner */
 .cookie-banner {
   position: fixed;
