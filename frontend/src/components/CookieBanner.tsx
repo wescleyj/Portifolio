@@ -38,8 +38,10 @@ export function CookieBanner({ forceOpen = false, onClose }: CookieBannerProps) 
         <div className="cookie-copy">
           <strong>Cookies e Preferências (LGPD)</strong>
           <p>
-            Este site não usa rastreadores de publicidade. Cookies opcionais apenas salvam suas
-            preferências de acessibilidade (fonte e alto contraste) entre visitas.
+            Este site não usa rastreadores de publicidade. O armazenamento opcional salva apenas
+            suas preferências de aparência e acessibilidade (tamanho da fonte, modo escuro e alto
+            contraste) entre visitas. Escolhendo <strong>Apenas essenciais</strong>, essas
+            preferências não são gravadas e quaisquer dados salvos anteriormente são apagados.
           </p>
         </div>
         <div className="cookie-actions">
