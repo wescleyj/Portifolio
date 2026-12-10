@@ -755,3 +755,10 @@ h3 {
   justify-content: space-between;
   margin-bottom: 0.75rem;
 }
+
+.prose pre.code-block code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: none;
+}

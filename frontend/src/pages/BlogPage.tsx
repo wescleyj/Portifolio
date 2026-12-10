@@ -1,21 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ENTITY } from '../config/seo';
-import { POSTS } from '../data/posts';
+import { BlogPost, getAllPosts } from '../data/posts';
 
 export function BlogPage() {
+  const [posts, setPosts] = useState<BlogPost[]>(() => getAllPosts());
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('Todos');
 
+  useEffect(() => {
+    setPosts(getAllPosts());
+  }, []);
+
   const allTags = useMemo(() => {
     const tags = new Set<string>();
-    POSTS.forEach((post) => post.tags.forEach((tag) => tags.add(tag)));
+    posts.forEach((post) => post.tags.forEach((tag) => tags.add(tag)));
     return ['Todos', ...Array.from(tags)];
-  }, []);
+  }, [posts]);
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return POSTS.filter((post) => {
+    return posts.filter((post) => {
       const matchesTag = selectedTag === 'Todos' || post.tags.includes(selectedTag);
       if (!matchesTag) return false;
       if (!normalizedQuery) return true;
@@ -25,7 +30,7 @@ export function BlogPage() {
         post.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
       );
     });
-  }, [query, selectedTag]);
+  }, [posts, query, selectedTag]);
 
   return (
     <article className="page-blog">

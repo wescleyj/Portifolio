@@ -1,9 +1,16 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { BlogPost, BlogSection } from '../data/posts';
+import { Link } from 'react-router-dom';
+import {
+  BlogPost,
+  BlogSection,
+  deletePostFromStore,
+  estimateReadTime,
+  getAllPosts,
+  savePostToStore,
+} from '../data/posts';
 
 const DEFAULT_HASH = 'a1a2aa20a3bf3641b43348efd7da530ac89c48b3837ecb7e1e9ea4eae06f5bf4';
 const SESSION_KEY = 'wj_studio_auth';
-const DRAFT_KEY = 'wj_studio_draft';
 
 type BlockType = 'heading' | 'paragraph' | 'code' | 'image';
 
@@ -36,12 +43,7 @@ function buildSections(blocks: EditorBlock[]): BlogSection[] {
   let current: BlogSection = { paragraphs: [] };
 
   const pushCurrent = () => {
-    if (
-      current.heading ||
-      current.paragraphs.length > 0 ||
-      current.code ||
-      current.image
-    ) {
+    if (current.heading || current.paragraphs.length > 0 || current.code || current.image) {
       sections.push(current);
     }
   };
@@ -78,50 +80,56 @@ function buildSections(blocks: EditorBlock[]): BlogSection[] {
   return sections;
 }
 
+function sectionsToBlocks(sections: BlogSection[]): EditorBlock[] {
+  const blocks: EditorBlock[] = [];
+  let counter = 1;
+  for (const s of sections) {
+    if (s.heading) {
+      blocks.push({ id: `b-${counter++}`, type: 'heading', value: s.heading });
+    }
+    for (const p of s.paragraphs) {
+      blocks.push({ id: `b-${counter++}`, type: 'paragraph', value: p });
+    }
+    if (s.code) {
+      blocks.push({ id: `b-${counter++}`, type: 'code', value: s.code });
+    }
+    if (s.image) {
+      blocks.push({
+        id: `b-${counter++}`,
+        type: 'image',
+        value: s.image.url,
+        alt: s.image.alt,
+      });
+    }
+  }
+  return blocks.length > 0
+    ? blocks
+    : [{ id: '1', type: 'paragraph', value: '' }];
+}
+
 export function BlogStudioPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [credential, setCredential] = useState('');
   const [authError, setAuthError] = useState('');
 
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('Engenharia de Software, Arquitetura');
-  const [readTime, setReadTime] = useState('5 min de leitura');
   const [blocks, setBlocks] = useState<EditorBlock[]>([
     { id: '1', type: 'heading', value: 'Introdução' },
     { id: '2', type: 'paragraph', value: '' },
   ]);
-  const [copied, setCopied] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (sessionStorage.getItem(SESSION_KEY) === '1') {
       setAuthenticated(true);
     }
-    const saved = localStorage.getItem(DRAFT_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.title) setTitle(parsed.title);
-        if (parsed.slug) setSlug(parsed.slug);
-        if (parsed.description) setDescription(parsed.description);
-        if (parsed.tagsInput) setTagsInput(parsed.tagsInput);
-        if (parsed.readTime) setReadTime(parsed.readTime);
-        if (Array.isArray(parsed.blocks) && parsed.blocks.length > 0) setBlocks(parsed.blocks);
-      } catch {
-        // ignore invalid draft
-      }
-    }
+    setPosts(getAllPosts());
   }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !authenticated) return;
-    localStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({ title, slug, description, tagsInput, readTime, blocks }),
-    );
-  }, [authenticated, title, slug, description, tagsInput, readTime, blocks]);
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
@@ -132,9 +140,41 @@ export function BlogStudioPage() {
       sessionStorage.setItem(SESSION_KEY, '1');
       setAuthenticated(true);
       setCredential('');
+      setPosts(getAllPosts());
     } else {
       setAuthError('Credencial inválida.');
     }
+  }
+
+  function resetEditor() {
+    setEditingSlug(null);
+    setTitle('');
+    setDescription('');
+    setTagsInput('Engenharia de Software, Arquitetura');
+    setBlocks([
+      { id: '1', type: 'heading', value: 'Introdução' },
+      { id: '2', type: 'paragraph', value: '' },
+    ]);
+    setStatusMsg(null);
+  }
+
+  function handleEditPost(post: BlogPost) {
+    setEditingSlug(post.slug);
+    setTitle(post.title);
+    setDescription(post.description);
+    setTagsInput(post.tags.join(', '));
+    setBlocks(sectionsToBlocks(post.sections));
+    setStatusMsg(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleDeletePost(slug: string) {
+    deletePostFromStore(slug);
+    setPosts(getAllPosts());
+    if (editingSlug === slug) {
+      resetEditor();
+    }
+    setStatusMsg('Artigo removido do blog.');
   }
 
   function addBlock(type: BlockType) {
@@ -152,29 +192,44 @@ export function BlogStudioPage() {
     setBlocks((prev) => prev.filter((b) => b.id !== id));
   }
 
-  const generatedPost: BlogPost = useMemo(() => {
+  const computedSlug = useMemo(
+    () => editingSlug || slugify(title) || 'novo-artigo',
+    [editingSlug, title],
+  );
+
+  const computedSections = useMemo(() => buildSections(blocks), [blocks]);
+
+  const computedReadTime = useMemo(
+    () => estimateReadTime(title, description, computedSections),
+    [title, description, computedSections],
+  );
+
+  function handlePublish(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+
     const today = new Date().toISOString().slice(0, 10);
-    return {
-      slug: slug.trim() || slugify(title) || 'novo-artigo',
-      title: title.trim() || 'Título do artigo',
-      description: description.trim() || 'Descrição curta do artigo.',
-      datePublished: today,
-      readTime: readTime.trim() || '5 min de leitura',
+    const existing = posts.find((p) => p.slug === computedSlug);
+
+    const post: BlogPost = {
+      slug: computedSlug,
+      title: title.trim(),
+      description: description.trim() || title.trim(),
+      datePublished: existing?.datePublished ?? today,
+      dateModified: existing ? today : undefined,
+      readTime: computedReadTime,
       tags: tagsInput
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean),
-      excerpt: description.trim() || 'Resumo do artigo.',
-      sections: buildSections(blocks),
+      excerpt: description.trim() || title.trim(),
+      sections: computedSections,
     };
-  }, [title, slug, description, readTime, tagsInput, blocks]);
 
-  const tsOutput = useMemo(() => JSON.stringify(generatedPost, null, 2), [generatedPost]);
-
-  async function handleCopy() {
-    await navigator.clipboard.writeText(tsOutput);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    savePostToStore(post);
+    setPosts(getAllPosts());
+    setEditingSlug(post.slug);
+    setStatusMsg(`Artigo "${post.title}" salvo e publicado no blog!`);
   }
 
   if (!authenticated) {
@@ -183,7 +238,7 @@ export function BlogStudioPage() {
         <header className="page-header">
           <p className="eyebrow">Acesso Restrito</p>
           <h1>Studio de Publicação</h1>
-          <p className="lead">Insira sua credencial para acessar o editor visual de artigos.</p>
+          <p className="lead">Insira sua credencial para gerenciar os artigos do blog.</p>
         </header>
         <form className="contact-form" onSubmit={handleLogin}>
           <div className="form-field">
@@ -211,170 +266,194 @@ export function BlogStudioPage() {
   return (
     <article className="studio-page">
       <header className="page-header">
-        <p className="eyebrow">Studio Privado · Rascunho salvo localmente</p>
-        <h1>Editor Visual de Artigos</h1>
+        <p className="eyebrow">Studio Privado · {computedReadTime}</p>
+        <h1>{editingSlug ? 'Editar Artigo' : 'Novo Artigo'}</h1>
         <p className="lead">
-          Monte seu artigo com subtítulos, parágrafos, blocos de código e imagens. Ao finalizar,
-          copie o objeto gerado e cole em <code>frontend/src/data/posts.ts</code>.
+          Crie, edite ou apague artigos diretamente no blog. O tempo de leitura e o link da página
+          são gerados automaticamente.
         </p>
       </header>
 
-      <section className="studio-meta prose">
-        <div className="form-grid">
-          <div className="form-field">
-            <label htmlFor="post-title">Título</label>
-            <input
-              id="post-title"
-              type="text"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (!slug) setSlug(slugify(e.target.value));
-              }}
-              placeholder="Ex: Arquitetura de APIs com Django REST"
+      <form onSubmit={handlePublish}>
+        <section className="studio-meta prose">
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="post-title">Título</label>
+              <input
+                id="post-title"
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex: Arquitetura de APIs com Django REST"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="post-tags">Tags (separadas por vírgula)</label>
+              <input
+                id="post-tags"
+                type="text"
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="form-field" style={{ marginTop: '1rem' }}>
+            <label htmlFor="post-desc">Descrição / Resumo</label>
+            <textarea
+              id="post-desc"
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Resumo curto que aparece na listagem do blog."
             />
           </div>
-          <div className="form-field">
-            <label htmlFor="post-slug">Slug (URL)</label>
-            <input
-              id="post-slug"
-              type="text"
-              value={slug}
-              onChange={(e) => setSlug(slugify(e.target.value))}
-              placeholder="arquitetura-apis-django-rest"
-            />
+        </section>
+
+        <section className="studio-blocks">
+          <div className="studio-toolbar">
+            <button type="button" className="btn btn-secondary" onClick={() => addBlock('heading')}>
+              + Subtítulo
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => addBlock('paragraph')}
+            >
+              + Parágrafo
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => addBlock('code')}>
+              + Bloco de Código
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => addBlock('image')}>
+              + Imagem
+            </button>
           </div>
-        </div>
 
-        <div className="form-grid" style={{ marginTop: '1rem' }}>
-          <div className="form-field">
-            <label htmlFor="post-tags">Tags (separadas por vírgula)</label>
-            <input
-              id="post-tags"
-              type="text"
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="post-readtime">Tempo de leitura</label>
-            <input
-              id="post-readtime"
-              type="text"
-              value={readTime}
-              onChange={(e) => setReadTime(e.target.value)}
-            />
-          </div>
-        </div>
+          <div className="studio-block-list">
+            {blocks.map((block, idx) => (
+              <div key={block.id} className="studio-block">
+                <div className="studio-block-header">
+                  <span className="eyebrow">
+                    #{idx + 1} · {block.type.toUpperCase()}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => removeBlock(block.id)}
+                  >
+                    Remover
+                  </button>
+                </div>
 
-        <div className="form-field" style={{ marginTop: '1rem' }}>
-          <label htmlFor="post-desc">Descrição / Resumo</label>
-          <textarea
-            id="post-desc"
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Resumo curto que aparece na listagem do blog e no SEO."
-          />
-        </div>
-      </section>
-
-      <section className="studio-blocks">
-        <div className="studio-toolbar">
-          <button type="button" className="btn btn-secondary" onClick={() => addBlock('heading')}>
-            + Subtítulo
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => addBlock('paragraph')}>
-            + Parágrafo
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => addBlock('code')}>
-            + Bloco de Código
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => addBlock('image')}>
-            + Imagem
-          </button>
-        </div>
-
-        <div className="studio-block-list">
-          {blocks.map((block, idx) => (
-            <div key={block.id} className="studio-block">
-              <div className="studio-block-header">
-                <span className="eyebrow">
-                  #{idx + 1} · {block.type.toUpperCase()}
-                </span>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => removeBlock(block.id)}
-                >
-                  Remover
-                </button>
-              </div>
-
-              {block.type === 'heading' && (
-                <input
-                  type="text"
-                  className="search-input"
-                  placeholder="Título da seção..."
-                  value={block.value}
-                  onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-                />
-              )}
-
-              {block.type === 'paragraph' && (
-                <textarea
-                  rows={4}
-                  className="search-input"
-                  placeholder="Texto do parágrafo..."
-                  value={block.value}
-                  onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-                />
-              )}
-
-              {block.type === 'code' && (
-                <textarea
-                  rows={5}
-                  className="search-input"
-                  style={{ fontFamily: 'var(--font-mono)' }}
-                  placeholder="Cole seu código aqui..."
-                  value={block.value}
-                  onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-                />
-              )}
-
-              {block.type === 'image' && (
-                <div className="form-grid">
-                  <input
-                    type="url"
-                    className="search-input"
-                    placeholder="URL da imagem (https://...)"
-                    value={block.value}
-                    onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-                  />
+                {block.type === 'heading' && (
                   <input
                     type="text"
                     className="search-input"
-                    placeholder="Legenda / Alt text"
-                    value={block.alt ?? ''}
-                    onChange={(e) => updateBlock(block.id, { alt: e.target.value })}
+                    placeholder="Título da seção..."
+                    value={block.value}
+                    onChange={(e) => updateBlock(block.id, { value: e.target.value })}
                   />
+                )}
+
+                {block.type === 'paragraph' && (
+                  <textarea
+                    rows={4}
+                    className="search-input"
+                    placeholder="Texto do parágrafo..."
+                    value={block.value}
+                    onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+                  />
+                )}
+
+                {block.type === 'code' && (
+                  <textarea
+                    rows={5}
+                    className="search-input"
+                    style={{ fontFamily: 'var(--font-mono)' }}
+                    placeholder="Cole seu código aqui..."
+                    value={block.value}
+                    onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+                  />
+                )}
+
+                {block.type === 'image' && (
+                  <div className="form-grid">
+                    <input
+                      type="url"
+                      className="search-input"
+                      placeholder="URL da imagem (https://...)"
+                      value={block.value}
+                      onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+                    />
+                    <input
+                      type="text"
+                      className="search-input"
+                      placeholder="Legenda / Alt text"
+                      value={block.alt ?? ''}
+                      onChange={(e) => updateBlock(block.id, { alt: e.target.value })}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="form-actions" style={{ marginTop: '1.75rem' }}>
+          <button type="submit" className="btn btn-primary">
+            {editingSlug ? 'Salvar alterações' : 'Publicar no blog'}
+          </button>
+          {editingSlug && (
+            <button type="button" className="btn btn-secondary" onClick={resetEditor}>
+              Novo artigo
+            </button>
+          )}
+          <Link to={`/blog/${computedSlug}`} className="btn btn-secondary">
+            Ver no blog ↗
+          </Link>
+        </div>
+
+        {statusMsg && (
+          <p className="form-status success" style={{ marginTop: '1rem' }} role="status">
+            {statusMsg}
+          </p>
+        )}
+      </form>
+
+      <section className="prose" style={{ marginTop: '3rem' }}>
+        <h2>Artigos Publicados ({posts.length})</h2>
+        <div className="studio-block-list">
+          {posts.map((post) => (
+            <div key={post.slug} className="studio-block">
+              <div className="studio-block-header">
+                <div>
+                  <strong>{post.title}</strong>
+                  <div className="post-meta" style={{ marginTop: '0.25rem', marginBottom: 0 }}>
+                    <span>{post.datePublished}</span> · <span>{post.readTime}</span>
+                  </div>
                 </div>
-              )}
+                <div className="project-links">
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => handleEditPost(post)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => handleDeletePost(post.slug)}
+                  >
+                    Apagar
+                  </button>
+                </div>
+              </div>
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="prose" style={{ marginTop: '2.5rem' }}>
-        <div className="project-modal-header">
-          <h2>Saída para posts.ts</h2>
-          <button type="button" className="btn btn-primary" onClick={handleCopy}>
-            {copied ? 'Copiado!' : 'Copiar objeto'}
-          </button>
-        </div>
-        <pre className="code-block">
-          <code>{tsOutput}</code>
-        </pre>
       </section>
     </article>
   );
