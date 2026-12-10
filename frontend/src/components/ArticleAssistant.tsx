@@ -123,6 +123,8 @@ function buildLocalAnswer(post: BlogPost, question: string): string {
 
 export function ArticleAssistant({ post }: { post: BlogPost }) {
   const [ttsState, setTtsState] = useState<TtsState>('idle');
+  const [ttsRate, setTtsRate] = useState<number>(1.25);
+  const rateRef = useRef<number>(1.25);
   const engineRef = useRef<TtsEngine>('audio');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const chunksRef = useRef<string[]>([]);
@@ -177,7 +179,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     chunkIndexRef.current = index;
     const utterance = new SpeechSynthesisUtterance(chunks[index]);
     utterance.lang = 'pt-BR';
-    utterance.rate = 1.0;
+    utterance.rate = rateRef.current;
     const voice = pickBestPtBrVoice();
     if (voice) utterance.voice = voice;
 
@@ -208,6 +210,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     const audio = new Audio(
       `/api/tts?q=${encodeURIComponent(chunks[index])}`,
     );
+    audio.playbackRate = rateRef.current;
     audioRef.current = audio;
 
     audio.onended = () => {
@@ -328,6 +331,14 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     askPollinations(trimmed, () => buildLocalAnswer(post, trimmed));
   }
 
+  function handleRateChange(nextRate: number) {
+    setTtsRate(nextRate);
+    rateRef.current = nextRate;
+    if (audioRef.current) {
+      audioRef.current.playbackRate = nextRate;
+    }
+  }
+
   return (
     <section className="article-assistant" aria-label="Ferramentas de leitura e IA">
       <div className="assistant-toolbar">
@@ -346,6 +357,18 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
               </button>
             </>
           )}
+          <select
+            className="block-type-select"
+            aria-label="Velocidade da leitura"
+            value={ttsRate}
+            onChange={(e) => handleRateChange(Number(e.target.value))}
+          >
+            <option value={1}>1.0x</option>
+            <option value={1.25}>1.25x</option>
+            <option value={1.5}>1.5x</option>
+            <option value={1.75}>1.75x</option>
+            <option value={2}>2.0x</option>
+          </select>
         </div>
 
         <button
