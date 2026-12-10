@@ -779,3 +779,48 @@ h3 {
   border-color: var(--border-strong);
   outline: none;
 }
+
+/* Article TTS & AI Assistant */
+.article-assistant {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1.25rem;
+  margin-bottom: 1.75rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.assistant-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.assistant-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.assistant-qa-form {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.assistant-qa-form .search-input {
+  flex: 1 1 240px;
+}
+
+.assistant-output {
+  border-top: 1px solid var(--border);
+  padding-top: 0.9rem;
+}
+
+.assistant-output-text {
+  white-space: pre-wrap;
+  font-size: 0.94rem;
+  color: var(--text);
+  line-height: 1.6;
+}

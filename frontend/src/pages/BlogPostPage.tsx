@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { ArticleAssistant } from '../components/ArticleAssistant';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
 import { getPostBySlug } from '../data/posts';
 
@@ -61,6 +62,8 @@ export function BlogPostPage() {
           ))}
         </div>
       </header>
+
+      <ArticleAssistant post={post} />
 
       <div className="article-full">
         {post.sections.map((section, index) => (
