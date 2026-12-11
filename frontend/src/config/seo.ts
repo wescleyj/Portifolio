@@ -22,11 +22,11 @@ export const ENTITY = {
   id: `${SITE_URL}/#person`,
   name: 'Wescley Júnior Gonçalves Navarro',
   shortName: 'Wescley Júnior',
-  alternateName: ['Wescley Júnior', 'Wescley Navarro'],
+  alternateName: ['Wescley Júnior', 'Wescley Navarro', 'Wescley Dev'],
   url: SITE_URL,
-  jobTitle: 'Estagiário em Desenvolvimento de Software e Diretor de Projetos',
+  jobTitle: 'Desenvolvedor de Software, Programador e Estagiário em Desenvolvimento',
   description:
-    'Estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
+    'Estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software, programador e dev (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
   alumniOf: {
     '@type': 'CollegeOrUniversity',
     name: 'UFCIMG (antigo CEFET-MG — Centro Federal de Educação Tecnológica de Minas Gerais)',
@@ -48,6 +48,9 @@ export const ENTITY = {
     'Engenharia de Computação',
     'Desenvolvimento de Software',
     'Desenvolvimento Web',
+    'Programação',
+    'Desenvolvedor Full Stack',
+    'Programador Backend e Frontend',
     'Arquitetura de Software',
     'Python',
     'Django REST Framework',
@@ -74,37 +77,37 @@ export const ENTITY = {
 
 export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
-    title: 'Wescley Júnior — Desenvolvedor de Software & Computação',
+    title: 'Wescley Júnior — Desenvolvedor de Software, Programador & Dev',
     description:
-      'Portfólio de Wescley Júnior: Engenharia de Computação na UFCIMG (ex-CEFET-MG), estagiário na EloGroup e Diretor de Projetos na Commit Jr.',
+      'Portfólio de Wescley Júnior, desenvolvedor de software, programador e dev (Python, Java, C, React e TypeScript). Engenharia de Computação na UFCIMG (ex-CEFET-MG), EloGroup e Commit Jr.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
-    title: 'Sobre Wescley Júnior — UFCIMG, EloGroup & Commit Jr.',
+    title: 'Sobre Wescley Júnior — Desenvolvedor, Programador & Dev | UFCIMG',
     description:
-      'Biografia técnica de Wescley Júnior: UFCIMG (antigo CEFET-MG), EloGroup, Commit Jr. e stack em Python, Java, C, TypeScript e React.',
+      'Biografia técnica do desenvolvedor e programador Wescley Júnior: UFCIMG (antigo CEFET-MG), EloGroup, Commit Jr. e stack dev em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
   '/projetos': {
-    title: 'Projetos — Wescley Júnior | Engenharia de Software',
+    title: 'Projetos Dev — Wescley Júnior | Desenvolvedor & Programador',
     description:
-      'Projetos de engenharia de software de Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
+      'Projetos de desenvolvimento de software do programador e dev Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
     canonical: `${SITE_URL}/projetos`,
     ogType: 'website',
   },
   '/blog': {
-    title: 'Blog Técnico — Wescley Júnior | Computação',
+    title: 'Blog Dev & Programação — Wescley Júnior | Desenvolvedor',
     description:
-      'Artigos técnicos sobre engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
+      'Artigos técnicos para desenvolvedores e programadores sobre engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
     canonical: `${SITE_URL}/blog`,
     ogType: 'website',
   },
   '/contato': {
-    title: 'Contato — Wescley Júnior',
+    title: 'Contato — Wescley Júnior | Desenvolvedor & Programador',
     description:
-      'Entre em contato com Wescley Júnior Gonçalves Navarro pelo formulário direto ou pelas redes oficiais (GitHub e LinkedIn).',
+      'Entre em contato com o desenvolvedor e programador Wescley Júnior Gonçalves Navarro (dev) pelo formulário direto ou pelas redes oficiais (GitHub e LinkedIn).',
     canonical: `${SITE_URL}/contato`,
     ogType: 'website',
   },
@@ -181,6 +184,7 @@ export function renderHeadTags(pathname: string): string {
   const tags = [
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
+    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, desenvolvedor de software, desenvolvedor web, programador full stack, Engenharia de Computação, UFCIMG, CEFET-MG, Python, Java, C, TypeScript, React" />`,
     `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonical)}" />`,
