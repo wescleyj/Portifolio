@@ -79,14 +79,14 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
     title: 'Wescley Júnior — Desenvolvedor de Software, Programador & Dev',
     description:
-      'Portfólio de Wescley Júnior, desenvolvedor de software, programador e dev (Python, Java, C, React e TypeScript). Engenharia de Computação na UFCIMG (ex-CEFET-MG), EloGroup e Commit Jr.',
+      'Portfólio de Wescley Júnior, desenvolvedor de software, programador e dev (Python, Java, C, React, TypeScript). Eng. de Computação UFCIMG e EloGroup.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
     title: 'Sobre Wescley Júnior — Desenvolvedor, Programador & Dev | UFCIMG',
     description:
-      'Biografia técnica do desenvolvedor e programador Wescley Júnior: UFCIMG (antigo CEFET-MG), EloGroup, Commit Jr. e stack dev em Python, Java, C, TypeScript e React.',
+      'Sobre o desenvolvedor e programador Wescley Júnior: UFCIMG (ex-CEFET-MG), EloGroup, Commit Jr. e stack dev em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
