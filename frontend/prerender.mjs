@@ -6,7 +6,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, 'dist');
 const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
 
-const { render } = await import('./dist-ssr/entry-server.js');
+const { render, renderFallbackHeadTags } = await import('./dist-ssr/entry-server.js');
+
+const blogTemplatePath = path.join(distDir, 'blog-template.html');
+fs.writeFileSync(blogTemplatePath, template, 'utf-8');
+console.log(`[prerender] generated ${blogTemplatePath}`);
+
+const spaFallbackPath = path.join(distDir, 'spa-fallback.html');
+const spaFallbackHtml = template
+  .replace('<!--app-head-->', renderFallbackHeadTags())
+  .replace('<!--app-html-->', '');
+fs.writeFileSync(spaFallbackPath, spaFallbackHtml, 'utf-8');
+console.log(`[prerender] generated ${spaFallbackPath}`);
 
 const routes = [
   '/',

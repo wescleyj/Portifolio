@@ -1,3 +1,5 @@
+import { getPostBySlug } from '../data/posts';
+
 export interface RouteSeoMeta {
   title: string;
   description: string;
@@ -176,9 +178,76 @@ function escapeHtmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+export function renderFallbackHeadTags(): string {
+  return [
+    `<title>Wescley Júnior — wescley.dev</title>`,
+    `<meta name="robots" content="noindex, follow" />`,
+  ].join('\n    ');
+}
+
 export function renderHeadTags(pathname: string): string {
-  const meta = getRouteSeo(pathname);
   const normalized = pathname !== '/' ? pathname.replace(/\/+$/, '') : '/';
+
+  if (normalized.startsWith('/blog/')) {
+    const slug = decodeURIComponent(normalized.slice('/blog/'.length));
+    const post = getPostBySlug(slug);
+    if (post) {
+      const canonicalUrl = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
+      const title = `${post.title} — ${ENTITY.shortName}`;
+      const description = post.description || post.excerpt || '';
+      const keywords = [...(post.tags || []), 'Wescley Júnior', 'blog técnico', 'engenharia de software'].join(', ');
+      const firstImage = post.sections.find((s) => s.image?.url)?.image?.url;
+      const ogImage = firstImage
+        ? firstImage.startsWith('http')
+          ? firstImage
+          : `${SITE_URL}${firstImage.startsWith('/') ? '' : '/'}${firstImage}`
+        : `${SITE_URL}/og-image.png`;
+      const ogImageAlt = `${post.title} — ${ENTITY.shortName}`;
+
+      const tags = [
+        `<title>${escapeHtmlAttr(title)}</title>`,
+        `<meta name="description" content="${escapeHtmlAttr(description)}" />`,
+        `<meta name="keywords" content="${escapeHtmlAttr(keywords)}" />`,
+        `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
+        `<meta name="robots" content="index, follow" />`,
+        `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+        `<meta property="og:locale" content="pt_BR" />`,
+        `<meta property="og:type" content="article" />`,
+        `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
+        `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
+        `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+        `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
+        `<meta property="og:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`,
+        `<meta property="og:site_name" content="${escapeHtmlAttr(ENTITY.shortName)}" />`,
+        `<meta property="article:published_time" content="${escapeHtmlAttr(post.datePublished)}" />`,
+        `<meta property="article:modified_time" content="${escapeHtmlAttr(post.dateModified ?? post.datePublished)}" />`,
+        `<meta property="article:author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
+        ...(post.tags || []).map(
+          (tag) => `<meta property="article:tag" content="${escapeHtmlAttr(tag)}" />`,
+        ),
+        `<meta name="twitter:card" content="summary_large_image" />`,
+        `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
+        `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
+        `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`,
+        `<meta name="twitter:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`,
+      ];
+
+      const jsonLd = JSON.stringify(
+        buildBlogPostingJsonLd({
+          headline: post.title,
+          description,
+          url: canonicalUrl,
+          datePublished: post.datePublished,
+          dateModified: post.dateModified,
+        }),
+      ).replace(/<\//g, '<\\/');
+      tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
+
+      return tags.join('\n    ');
+    }
+  }
+
+  const meta = getRouteSeo(pathname);
   const includeProfileJsonLd = normalized === '/' || normalized === '/sobre';
 
   const tags = [
@@ -207,7 +276,7 @@ export function renderHeadTags(pathname: string): string {
   ];
 
   if (includeProfileJsonLd) {
-    const jsonLd = JSON.stringify(buildProfilePageJsonLd());
+    const jsonLd = JSON.stringify(buildProfilePageJsonLd()).replace(/<\//g, '<\\/');
     tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
   }
 
