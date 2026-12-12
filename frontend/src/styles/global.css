@@ -27,12 +27,14 @@ html {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   background-image: radial-gradient(#e4e4e7 1px, transparent 1px);
   background-size: 24px 24px;
+  overflow-x: clip;
 }
 
 a {
@@ -230,7 +232,7 @@ h3 {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -238,6 +240,8 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 1.6rem;
+  min-width: 0;
+  overflow-wrap: break-word;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -275,6 +279,8 @@ h3 {
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--border);
   color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: break-word;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -301,6 +307,7 @@ h3 {
   border: 1px solid var(--border);
   padding: 2rem;
   margin-bottom: 2.5rem;
+  overflow-wrap: break-word;
 }
 
 .prose p {
@@ -335,6 +342,8 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 1.85rem;
+  min-width: 0;
+  overflow-wrap: break-word;
   transition: border-color 0.15s ease;
 }
 
@@ -406,7 +415,7 @@ h3 {
 .site-footer {
   border-top: 1px solid var(--border);
   background: var(--surface);
-  padding: 2rem 0;
+  padding: 2rem 0 calc(4.75rem + env(safe-area-inset-bottom));
 }
 
 .footer-inner {
@@ -415,6 +424,10 @@ h3 {
   justify-content: space-between;
   gap: 1.25rem;
   flex-wrap: wrap;
+}
+
+.footer-inner > div {
+  min-width: 0;
 }
 
 .footer-name {
@@ -431,7 +444,8 @@ h3 {
 .footer-links {
   list-style: none;
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
   padding: 0;
   margin: 0;
   font-size: 0.9rem;
@@ -439,6 +453,22 @@ h3 {
 }
 
 @media (max-width: 640px) {
+  .container {
+    padding: 0 1rem;
+  }
+
+  .header-inner {
+    flex-wrap: wrap;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    gap: 0.65rem;
+  }
+
+  .main-nav {
+    gap: 0.65rem 1rem;
+    width: 100%;
+  }
+
   .hero {
     padding: 1.5rem;
   }
@@ -453,12 +483,20 @@ h3 {
   .site-main {
     padding: 2.5rem 0 3.5rem;
   }
+
+  .footer-inner {
+    align-items: flex-start;
+  }
+
+  .footer-links {
+    gap: 0.65rem 1rem;
+  }
 }
 
 /* Projects 2-column grid & modal */
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -621,6 +659,7 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 2.25rem;
+  overflow-wrap: break-word;
 }
 
 .article-section + .article-section {
@@ -652,7 +691,7 @@ h3 {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 1rem;
 }
 
@@ -1012,7 +1051,9 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
   z-index: 60;
   background: var(--surface);
   border-top: 2px solid var(--border-strong);
-  padding: 1rem 0;
+  padding: 1rem 0 calc(1rem + env(safe-area-inset-bottom));
+  max-height: 85vh;
+  overflow-y: auto;
 }
 
 .cookie-inner {
@@ -1024,7 +1065,8 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
 }
 
 .cookie-copy {
-  flex: 1 1 320px;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .cookie-copy p {
@@ -1200,8 +1242,9 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
 /* Floating Back-to-top button */
 .back-to-top {
   position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 2rem);
   z-index: 45;
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -1215,6 +1258,18 @@ html[data-high-contrast='true'] a.btn-secondary:hover {
 
 .back-to-top:hover {
   opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  .article-full,
+  .project-modal {
+    padding: 1.25rem;
+  }
+
+  .back-to-top {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.75rem;
+  }
 }
 
 /* Monochrome Dark Mode (distinct from High Contrast) */
