@@ -204,10 +204,28 @@ function resolveOgImage(post) {
   return `${SITE_URL}${firstImage.startsWith('/') ? '' : '/'}${firstImage}`;
 }
 
+function truncateSeoText(text, maxLength) {
+  const clean = String(text || '').trim().replace(/\s+/g, ' ');
+  if (clean.length <= maxLength) return clean;
+  const slice = clean.slice(0, Math.max(0, maxLength - 1));
+  const lastSpace = slice.lastIndexOf(' ');
+  const base = lastSpace > Math.floor(maxLength * 0.5) ? slice.slice(0, lastSpace) : slice;
+  return `${base.replace(/[.,;:!?-]+$/, '')}…`;
+}
+
 function buildBlogPostHeadTags(post) {
   const canonicalUrl = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
-  const title = `${post.title} — Wescley Júnior`;
-  const description = post.description || post.excerpt || '';
+  const rawSeoTitle = String(post.seoTitle || post.seo_title || '').trim();
+  const titleSuffix = ' — Wescley Júnior';
+  const fullTitle = `${post.title}${titleSuffix}`;
+  const title = rawSeoTitle
+    ? rawSeoTitle
+    : fullTitle.length <= 60
+      ? fullTitle
+      : `${truncateSeoText(post.title, 60 - titleSuffix.length)}${titleSuffix}`;
+  const rawSeoDescription = String(post.seoDescription || post.seo_description || '').trim();
+  const description =
+    rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
   const tags = Array.isArray(post.tags) ? post.tags.filter((t) => typeof t === 'string' && t.trim()) : [];
   const keywords = [...tags, 'Wescley Júnior', 'blog técnico', 'engenharia de software'].join(', ');
   const ogImage = resolveOgImage(post);
@@ -269,6 +287,63 @@ function buildBlogPostHeadTags(post) {
   headTags.push(`<script type="application/ld+json">${jsonLd}</script>`);
 
   return headTags.join('\n    ');
+}
+
+function buildBlogPostBodyHtml(post) {
+  const tags = Array.isArray(post?.tags)
+    ? post.tags.filter((t) => typeof t === 'string' && t.trim())
+    : [];
+  const sections = Array.isArray(post?.sections) ? post.sections : [];
+  const datePublished = String(post?.datePublished || '');
+  const readTime = String(post?.readTime || '');
+  const lead = String(post?.description || post?.excerpt || '');
+
+  const metaParts = [
+    '<span>Por Wescley Júnior Gonçalves Navarro</span>',
+    ...(datePublished
+      ? [`<span>·</span><time datetime="${escapeHtml(datePublished)}">${escapeHtml(datePublished)}</time>`]
+      : []),
+    ...(readTime ? [`<span>·</span><span>${escapeHtml(readTime)}</span>`] : []),
+  ].join('');
+
+  const tagsHtml =
+    tags.length > 0
+      ? `<div class="tag-list">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>`
+      : '';
+
+  const sectionsHtml = sections
+    .map((section) => {
+      const headingHtml = section?.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
+      const imageHtml =
+        typeof section?.image?.url === 'string' && section.image.url.trim()
+          ? `<figure><img src="${escapeHtml(section.image.url.trim())}" alt="${escapeHtml(section.image.alt || '')}" loading="lazy" /></figure>`
+          : '';
+      const paragraphsHtml = Array.isArray(section?.paragraphs)
+        ? section.paragraphs
+            .filter((p) => typeof p === 'string' && p.trim())
+            .map((p) => `<p>${escapeHtml(p)}</p>`)
+            .join('')
+        : '';
+      const codeHtml =
+        typeof section?.code === 'string' && section.code.trim()
+          ? `<pre><code>${escapeHtml(section.code)}</code></pre>`
+          : '';
+      return `<section>${headingHtml}${imageHtml}${paragraphsHtml}${codeHtml}</section>`;
+    })
+    .join('');
+
+  return [
+    `<article data-ssr-fallback="true" class="page-blog-post">`,
+    `<nav class="back-nav" aria-label="Navegação do artigo"><a href="/blog">← Voltar para todos os artigos</a></nav>`,
+    `<header class="page-header">`,
+    `<div class="post-meta">${metaParts}</div>`,
+    `<h1>${escapeHtml(post.title)}</h1>`,
+    lead ? `<p class="lead">${escapeHtml(lead)}</p>` : '',
+    tagsHtml,
+    `</header>`,
+    `<div class="article-content">${sectionsHtml}</div>`,
+    `</article>`,
+  ].join('');
 }
 
 function buildSitemapXml(posts) {
@@ -373,7 +448,7 @@ const server = http.createServer(async (req, res) => {
       if (post) {
         const html = template
           .replace('<!--app-head-->', buildBlogPostHeadTags(post))
-          .replace('<!--app-html-->', '');
+          .replace('<!--app-html-->', buildBlogPostBodyHtml(post));
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'public, max-age=300',
@@ -385,9 +460,11 @@ const server = http.createServer(async (req, res) => {
         '<title>Artigo não encontrado — Wescley Júnior</title>',
         '<meta name="robots" content="noindex, follow" />',
       ].join('\n    ');
+      const notFoundBody =
+        '<article data-ssr-fallback="true" class="page-blog-post"><header class="page-header"><p class="eyebrow">404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><p><a href="/blog">Voltar para o blog</a></p></header></article>';
       const html = template
         .replace('<!--app-head-->', notFoundHead)
-        .replace('<!--app-html-->', '');
+        .replace('<!--app-html-->', notFoundBody);
       res.writeHead(404, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',

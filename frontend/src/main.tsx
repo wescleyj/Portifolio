@@ -13,7 +13,9 @@ const app = (
   </StrictMode>
 );
 
-if (container.hasChildNodes()) {
+const isSsrFallback = Boolean(container.firstElementChild?.hasAttribute('data-ssr-fallback'));
+
+if (container.hasChildNodes() && !isSsrFallback) {
   hydrateRoot(container, app);
 } else {
   createRoot(container).render(app);

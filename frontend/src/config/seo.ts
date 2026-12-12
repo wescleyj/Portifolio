@@ -170,6 +170,64 @@ export function buildBlogPostingJsonLd(post: BlogPostSchemaInput) {
   };
 }
 
+function buildPersonReference() {
+  return {
+    '@type': 'Person',
+    '@id': ENTITY.id,
+    name: ENTITY.name,
+    url: ENTITY.url,
+  };
+}
+
+export function buildCollectionPageJsonLd() {
+  const meta = ROUTE_SEO['/projetos'];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: meta.title,
+    description: meta.description,
+    url: meta.canonical,
+    author: buildPersonReference(),
+    mainEntity: {
+      '@type': 'ItemList',
+      name: 'Projetos de Engenharia de Software — Wescley Júnior',
+    },
+  };
+}
+
+export function buildBlogJsonLd() {
+  const meta = ROUTE_SEO['/blog'];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: meta.title,
+    description: meta.description,
+    url: meta.canonical,
+    author: buildPersonReference(),
+  };
+}
+
+export function buildContactPageJsonLd() {
+  const meta = ROUTE_SEO['/contato'];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: meta.title,
+    description: meta.description,
+    url: meta.canonical,
+    mainEntity: buildPersonReference(),
+  };
+}
+
+function truncateSeoText(text: string, maxLength: number): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= maxLength) return clean;
+  const slice = clean.slice(0, Math.max(0, maxLength - 1));
+  const lastSpace = slice.lastIndexOf(' ');
+  const base = lastSpace > Math.floor(maxLength * 0.5) ? slice.slice(0, lastSpace) : slice;
+  return `${base.replace(/[.,;:!?-]+$/, '')}…`;
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -193,8 +251,17 @@ export function renderHeadTags(pathname: string): string {
     const post = getPostBySlug(slug);
     if (post) {
       const canonicalUrl = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
-      const title = `${post.title} — ${ENTITY.shortName}`;
-      const description = post.description || post.excerpt || '';
+      const rawSeoTitle = (post.seoTitle || post.seo_title || '').trim();
+      const titleSuffix = ` — ${ENTITY.shortName}`;
+      const fullTitle = `${post.title}${titleSuffix}`;
+      const title = rawSeoTitle
+        ? rawSeoTitle
+        : fullTitle.length <= 60
+          ? fullTitle
+          : `${truncateSeoText(post.title, 60 - titleSuffix.length)}${titleSuffix}`;
+      const rawSeoDescription = (post.seoDescription || post.seo_description || '').trim();
+      const description =
+        rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
       const keywords = [...(post.tags || []), 'Wescley Júnior', 'blog técnico', 'engenharia de software'].join(', ');
       const firstImage = post.sections.find((s) => s.image?.url)?.image?.url;
       const ogImage = firstImage
@@ -248,7 +315,6 @@ export function renderHeadTags(pathname: string): string {
   }
 
   const meta = getRouteSeo(pathname);
-  const includeProfileJsonLd = normalized === '/' || normalized === '/sobre';
 
   const tags = [
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
@@ -275,8 +341,16 @@ export function renderHeadTags(pathname: string): string {
     `<meta name="twitter:image:alt" content="Wescley Júnior Gonçalves Navarro — Portfólio e Blog Técnico (wescley.dev)" />`,
   ];
 
-  if (includeProfileJsonLd) {
-    const jsonLd = JSON.stringify(buildProfilePageJsonLd()).replace(/<\//g, '<\\/');
+  const routeJsonLdMap: Record<string, () => object> = {
+    '/': buildProfilePageJsonLd,
+    '/sobre': buildProfilePageJsonLd,
+    '/projetos': buildCollectionPageJsonLd,
+    '/blog': buildBlogJsonLd,
+    '/contato': buildContactPageJsonLd,
+  };
+  const jsonLdBuilder = routeJsonLdMap[normalized];
+  if (jsonLdBuilder) {
+    const jsonLd = JSON.stringify(jsonLdBuilder()).replace(/<\//g, '<\\/');
     tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
   }
 

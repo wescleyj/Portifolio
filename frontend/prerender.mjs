@@ -19,6 +19,19 @@ const spaFallbackHtml = template
 fs.writeFileSync(spaFallbackPath, spaFallbackHtml, 'utf-8');
 console.log(`[prerender] generated ${spaFallbackPath}`);
 
+const notFoundPath = path.join(distDir, '404.html');
+const notFoundHead = [
+  '<title>Página não encontrada — Wescley Júnior</title>',
+  '<meta name="robots" content="noindex, follow" />',
+].join('\n    ');
+const notFoundBody =
+  '<main data-ssr-fallback="true" class="container" style="padding:4rem 1rem"><h1>404 — Página não encontrada</h1><p>A página solicitada não existe.</p><p><a href="/">Voltar para a página inicial</a></p></main>';
+const notFoundHtml = template
+  .replace('<!--app-head-->', notFoundHead)
+  .replace('<!--app-html-->', notFoundBody);
+fs.writeFileSync(notFoundPath, notFoundHtml, 'utf-8');
+console.log(`[prerender] generated ${notFoundPath}`);
+
 const routes = [
   '/',
   '/sobre',

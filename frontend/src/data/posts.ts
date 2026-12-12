@@ -11,7 +11,11 @@ export interface BlogSection {
 export interface BlogPost {
   slug: string;
   title: string;
+  seoTitle?: string;
+  seo_title?: string;
   description: string;
+  seoDescription?: string;
+  seo_description?: string;
   datePublished: string;
   dateModified?: string;
   readTime: string;
