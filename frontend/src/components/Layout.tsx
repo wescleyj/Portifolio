@@ -79,6 +79,15 @@ export function Layout({ children }: LayoutProps) {
               </a>
             </li>
             <li>
+              <a
+                href={ENTITY.socialProfiles.lattes}
+                target="_blank"
+                rel="noopener noreferrer me"
+              >
+                Lattes
+              </a>
+            </li>
+            <li>
               <a href="/rss.xml">RSS</a>
             </li>
             <li>

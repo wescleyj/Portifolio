@@ -31,6 +31,11 @@ export function ContatoPage() {
               GitHub — Repositórios e código-fonte
             </a>
           </li>
+          <li>
+            <a href={ENTITY.socialProfiles.lattes} target="_blank" rel="noopener noreferrer me">
+              Currículo Lattes — Plataforma Lattes (CNPq)
+            </a>
+          </li>
         </ul>
       </section>
     </article>

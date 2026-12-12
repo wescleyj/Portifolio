@@ -74,6 +74,7 @@ export const ENTITY = {
   socialProfiles: {
     linkedin: 'https://www.linkedin.com/in/wescleyj/',
     github: 'https://github.com/wescleyj',
+    lattes: 'https://lattes.cnpq.br/4256258086457675',
   },
 } as const;
 
@@ -88,7 +89,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/sobre': {
     title: 'Sobre Wescley Júnior — Desenvolvedor, Programador & Dev | UFCIMG',
     description:
-      'Sobre o desenvolvedor e programador Wescley Júnior: UFCIMG (ex-CEFET-MG), EloGroup, Commit Jr. e stack dev em Python, Java, C, TypeScript e React.',
+      'Sobre Wescley Júnior: dev e programador na UFCIMG (ex-CEFET-MG), EloGroup, Commit Jr., Currículo Lattes e stack em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
@@ -109,7 +110,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/contato': {
     title: 'Contato — Wescley Júnior | Desenvolvedor & Programador',
     description:
-      'Entre em contato com o desenvolvedor e programador Wescley Júnior Gonçalves Navarro (dev) pelo formulário direto ou pelas redes oficiais (GitHub e LinkedIn).',
+      'Entre em contato com o desenvolvedor e programador Wescley Júnior pelo formulário direto ou pelos perfis oficiais: GitHub, LinkedIn e Currículo Lattes.',
     canonical: `${SITE_URL}/contato`,
     ogType: 'website',
   },
@@ -124,6 +125,7 @@ function getActiveSameAs(): string[] {
   return [
     ENTITY.socialProfiles.linkedin,
     ENTITY.socialProfiles.github,
+    ENTITY.socialProfiles.lattes,
   ];
 }
 
@@ -319,7 +321,7 @@ export function renderHeadTags(pathname: string): string {
   const tags = [
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
-    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, desenvolvedor de software, desenvolvedor web, programador full stack, Engenharia de Computação, UFCIMG, CEFET-MG, Python, Java, C, TypeScript, React" />`,
+    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, desenvolvedor de software, desenvolvedor web, programador full stack, Engenharia de Computação, UFCIMG, CEFET-MG, Python, Java, C, TypeScript, React, Currículo Lattes, Lattes CNPq" />`,
     `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonical)}" />`,
