@@ -25,7 +25,7 @@ const notFoundHead = [
   '<meta name="robots" content="noindex, follow" />',
 ].join('\n    ');
 const notFoundBody =
-  '<main data-ssr-fallback="true" class="container" style="padding:4rem 1rem"><h1>404 — Página não encontrada</h1><p>A página solicitada não existe.</p><p><a href="/">Voltar para a página inicial</a></p></main>';
+  '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Página não encontrada</p><h1>Página não encontrada</h1><p class="lead">A rota solicitada não existe ou foi movida.</p><div class="hero-actions"><a href="/" class="btn btn-primary">Voltar para a página inicial</a><a href="/blog" class="btn btn-secondary">Explorar o blog</a></div></section></div></main>';
 const notFoundHtml = template
   .replace('<!--app-head-->', notFoundHead)
   .replace('<!--app-html-->', notFoundBody);

@@ -217,7 +217,9 @@ export function BlogStudioPage() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [seoTitle, setSeoTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('Engenharia de Software, Arquitetura');
   const [rawText, setRawText] = useState('');
   const [blocks, setBlocks] = useState<EditorBlock[]>([
@@ -286,7 +288,9 @@ export function BlogStudioPage() {
   function resetEditor() {
     setEditingSlug(null);
     setTitle('');
+    setSeoTitle('');
     setDescription('');
+    setSeoDescription('');
     setTagsInput('Engenharia de Software, Arquitetura');
     setRawText('');
     setBlocks([
@@ -299,7 +303,9 @@ export function BlogStudioPage() {
   function handleEditPost(post: BlogPost) {
     setEditingSlug(post.slug);
     setTitle(post.title);
+    setSeoTitle(post.seoTitle ?? post.seo_title ?? '');
     setDescription(post.description);
+    setSeoDescription(post.seoDescription ?? post.seo_description ?? '');
     setTagsInput(post.tags.join(', '));
     setBlocks(sectionsToBlocks(post.sections));
     setStatusMsg(null);
@@ -402,7 +408,9 @@ export function BlogStudioPage() {
       const post: BlogPost = {
         slug: computedSlug,
         title: title.trim(),
+        seoTitle: seoTitle.trim() || undefined,
         description: description.trim() || title.trim(),
+        seoDescription: seoDescription.trim() || undefined,
         datePublished: existing?.datePublished ?? today,
         dateModified: existing ? today : undefined,
         readTime: computedReadTime,
@@ -502,6 +510,33 @@ export function BlogStudioPage() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Resumo curto que aparece na listagem do blog."
             />
+          </div>
+
+          <div className="form-grid" style={{ marginTop: '1rem' }}>
+            <div className="form-field">
+              <label htmlFor="post-seo-title">
+                Título SEO (seo_title) — {seoTitle.trim().length}/60 chars
+              </label>
+              <input
+                id="post-seo-title"
+                type="text"
+                value={seoTitle}
+                onChange={(e) => setSeoTitle(e.target.value)}
+                placeholder="Ex: Por que o WordPress não vai morrer (38,2%) — Wescley Júnior"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="post-seo-desc">
+                Descrição SEO (seo_description) — {seoDescription.trim().length}/155 chars
+              </label>
+              <input
+                id="post-seo-desc"
+                type="text"
+                value={seoDescription}
+                onChange={(e) => setSeoDescription(e.target.value)}
+                placeholder="Descrição completa para a SERP (ideal 120–155 caracteres)."
+              />
+            </div>
           </div>
         </section>
 

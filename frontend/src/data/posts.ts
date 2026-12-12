@@ -28,6 +28,7 @@ export const POSTS: BlogPost[] = [
   {
     slug: 'arquitetura-seo-de-entidade-e-geo',
     title: 'Como estruturar um portfólio para SEO de Entidade e Motores de IA (GEO)',
+    seoTitle: 'SEO de Entidade e GEO em Portfólios — Wescley Júnior',
     description:
       'Notas práticas sobre HTML estático pré-renderizado (SSG), JSON-LD Schema.org, robots.txt permissivo e llms.txt no domínio wescley.dev.',
     datePublished: '2026-12-10',

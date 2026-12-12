@@ -44,6 +44,7 @@ const SEED_POSTS = [
   {
     slug: 'arquitetura-seo-de-entidade-e-geo',
     title: 'Como estruturar um portfólio para SEO de Entidade e Motores de IA (GEO)',
+    seoTitle: 'SEO de Entidade e GEO em Portfólios — Wescley Júnior',
     description:
       'Notas práticas sobre HTML estático pré-renderizado (SSG), JSON-LD Schema.org, robots.txt permissivo e llms.txt no domínio wescley.dev.',
     datePublished: '2026-12-10',
@@ -461,7 +462,7 @@ const server = http.createServer(async (req, res) => {
         '<meta name="robots" content="noindex, follow" />',
       ].join('\n    ');
       const notFoundBody =
-        '<article data-ssr-fallback="true" class="page-blog-post"><header class="page-header"><p class="eyebrow">404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><p><a href="/blog">Voltar para o blog</a></p></header></article>';
+        '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><div class="hero-actions"><a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a></div></section></div></main>';
       const html = template
         .replace('<!--app-head-->', notFoundHead)
         .replace('<!--app-html-->', notFoundBody);

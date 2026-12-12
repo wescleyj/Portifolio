@@ -1243,3 +1243,33 @@ html[data-theme='dark'] .site-header {
 html[data-theme='dark'] .btn-primary:hover {
   background: #e4e4e7;
 }
+
+/* 404 Fallback & Not Found Page */
+.page-not-found {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 3rem 0;
+}
+
+.not-found-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: clamp(1.75rem, 4vw, 3rem);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.not-found-card.page-header {
+  margin-bottom: 0;
+  padding-bottom: clamp(1.75rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--border);
+}
+
+.not-found-card h1 {
+  margin-bottom: 1rem;
+}
+
+.not-found-card .lead {
+  margin-bottom: 2rem;
+}
