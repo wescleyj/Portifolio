@@ -257,10 +257,10 @@ export function BlogStudioPage() {
 
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState(DEFAULT_GEMINI_MODELS[0]);
+  const [editorLang, setEditorLang] = useState<'pt-BR' | 'en'>('pt-BR');
   const [enDraft, setEnDraft] = useState<EnglishDraft | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [ptChecked, setPtChecked] = useState(false);
-  const [enChecked, setEnChecked] = useState(false);
+  const [bothValidated, setBothValidated] = useState(false);
 
   const authenticated = Boolean(studioHash);
 
@@ -348,9 +348,9 @@ export function BlogStudioPage() {
       { id: '2', type: 'paragraph', value: '' },
     ]);
     setEnDraft(null);
+    setEditorLang('pt-BR');
     setReviewOpen(false);
-    setPtChecked(false);
-    setEnChecked(false);
+    setBothValidated(false);
     setStatusMsg(null);
     setErrorMsg(null);
   }
@@ -386,9 +386,9 @@ export function BlogStudioPage() {
       setEnDraft(null);
     }
 
+    setEditorLang('pt-BR');
     setReviewOpen(false);
-    setPtChecked(false);
-    setEnChecked(false);
+    setBothValidated(false);
     setStatusMsg(null);
     setErrorMsg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -481,6 +481,65 @@ export function BlogStudioPage() {
     [posts],
   );
 
+  function initEmptyEnDraft() {
+    setEnDraft({
+      slug: slugify(title) ? `${slugify(title)}-en` : 'english-article',
+      title: title.trim(),
+      seoTitle: seoTitle.trim(),
+      description: description.trim(),
+      seoDescription: seoDescription.trim(),
+      tagsInput,
+      blocks: blocks.map((b) => ({ ...b })),
+    });
+  }
+
+  function addEnBlock(type: BlockType) {
+    setEnDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            blocks: [
+              ...prev.blocks,
+              { id: String(Date.now() + Math.random()), type, value: '', alt: '' },
+            ],
+          }
+        : prev,
+    );
+  }
+
+  function updateEnBlock(id: string, patch: Partial<EditorBlock>) {
+    setEnDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            blocks: prev.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+          }
+        : prev,
+    );
+  }
+
+  function removeEnBlock(id: string) {
+    setEnDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            blocks: prev.blocks.filter((b) => b.id !== id),
+          }
+        : prev,
+    );
+  }
+
+  function moveEnBlock(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex || toIndex < 0) return;
+    setEnDraft((prev) => {
+      if (!prev || toIndex >= prev.blocks.length) return prev;
+      const next = [...prev.blocks];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return { ...prev, blocks: next };
+    });
+  }
+
   async function runAiTranslation() {
     if (!title.trim()) return;
     setTranslating(true);
@@ -515,8 +574,7 @@ export function BlogStudioPage() {
         tagsInput: translated.tags.join(', '),
         blocks: translated.blocks,
       });
-      setPtChecked(false);
-      setEnChecked(false);
+      setBothValidated(false);
       setReviewOpen(true);
       setStatusMsg('Tradução bloco a bloco concluída. Revise e dê check nas 2 versões para publicar.');
     } catch (err) {
@@ -533,8 +591,7 @@ export function BlogStudioPage() {
     if (!title.trim()) return;
 
     if (enDraft) {
-      setPtChecked(false);
-      setEnChecked(false);
+      setBothValidated(false);
       setReviewOpen(true);
       setErrorMsg(null);
       return;
@@ -544,7 +601,7 @@ export function BlogStudioPage() {
   }
 
   async function handleConfirmPublishPair() {
-    if (!enDraft || !ptChecked || !enChecked) return;
+    if (!enDraft || !bothValidated) return;
 
     setSaving(true);
     setStatusMsg(null);
@@ -713,7 +770,242 @@ export function BlogStudioPage() {
       </section>
 
       <form onSubmit={handleStartReview}>
-        <section className="studio-meta prose">
+        <div
+          className="filter-pills"
+          role="tablist"
+          aria-label="Idioma em edição"
+          style={{ marginBottom: '1.25rem' }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={editorLang === 'pt-BR'}
+            className={`filter-pill${editorLang === 'pt-BR' ? ' active' : ''}`}
+            onClick={() => setEditorLang('pt-BR')}
+          >
+            Editando: Português (PT-BR)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={editorLang === 'en'}
+            className={`filter-pill${editorLang === 'en' ? ' active' : ''}`}
+            onClick={() => setEditorLang('en')}
+          >
+            {enDraft ? 'Editando: English (EN)' : 'English (EN — sem rascunho)'}
+          </button>
+        </div>
+
+        {editorLang === 'en' ? (
+          !enDraft ? (
+            <section className="prose">
+              <h2>Versão em Inglês (EN)</h2>
+              <p>
+                Este artigo ainda não possui um rascunho em inglês carregado. Você pode traduzir
+                automaticamente via Google AI Studio ou criar o rascunho manualmente a partir dos
+                blocos em PT-BR.
+              </p>
+              <div className="form-actions" style={{ marginTop: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={translating || !title.trim()}
+                  onClick={runAiTranslation}
+                >
+                  {translating ? 'Traduzindo...' : 'Gerar tradução EN com AI Studio'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={initEmptyEnDraft}
+                >
+                  Criar rascunho EN manualmente
+                </button>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="studio-meta prose">
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label htmlFor="edit-en-title">Title (EN)</label>
+                    <input
+                      id="edit-en-title"
+                      type="text"
+                      value={enDraft.title}
+                      onChange={(e) => setEnDraft({ ...enDraft, title: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="edit-en-slug">Slug (EN — /en/blog/...)</label>
+                    <input
+                      id="edit-en-slug"
+                      type="text"
+                      value={enDraft.slug}
+                      onChange={(e) => setEnDraft({ ...enDraft, slug: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-field" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="edit-en-tags">Tags (EN, comma-separated)</label>
+                  <input
+                    id="edit-en-tags"
+                    type="text"
+                    value={enDraft.tagsInput}
+                    onChange={(e) => setEnDraft({ ...enDraft, tagsInput: e.target.value })}
+                  />
+                </div>
+                <div className="form-field" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="edit-en-desc">Description (EN)</label>
+                  <textarea
+                    id="edit-en-desc"
+                    rows={2}
+                    value={enDraft.description}
+                    onChange={(e) => setEnDraft({ ...enDraft, description: e.target.value })}
+                  />
+                </div>
+                <div className="form-grid" style={{ marginTop: '1rem' }}>
+                  <div className="form-field">
+                    <label htmlFor="edit-en-seo-title">
+                      SEO Title (EN) — {enDraft.seoTitle.trim().length}/60 chars
+                    </label>
+                    <input
+                      id="edit-en-seo-title"
+                      type="text"
+                      value={enDraft.seoTitle}
+                      onChange={(e) => setEnDraft({ ...enDraft, seoTitle: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="edit-en-seo-desc">
+                      SEO Description (EN) — {enDraft.seoDescription.trim().length}/155 chars
+                    </label>
+                    <input
+                      id="edit-en-seo-desc"
+                      type="text"
+                      value={enDraft.seoDescription}
+                      onChange={(e) => setEnDraft({ ...enDraft, seoDescription: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="studio-blocks">
+                <div className="studio-toolbar">
+                  <button type="button" className="btn btn-secondary" onClick={() => addEnBlock('heading')}>
+                    + Heading (EN)
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => addEnBlock('paragraph')}>
+                    + Paragraph (EN)
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => addEnBlock('code')}>
+                    + Code (EN)
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => addEnBlock('image')}>
+                    + Image (EN)
+                  </button>
+                </div>
+
+                <div className="studio-block-list">
+                  {enDraft.blocks.map((block, idx) => (
+                    <div key={block.id} className="studio-block">
+                      <div className="studio-block-header">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                          <span className="eyebrow" style={{ margin: 0 }}>
+                            #{idx + 1}
+                          </span>
+                          <select
+                            className="block-type-select"
+                            value={block.type}
+                            onChange={(e) =>
+                              updateEnBlock(block.id, { type: e.target.value as BlockType })
+                            }
+                          >
+                            <option value="heading">Heading</option>
+                            <option value="paragraph">Paragraph</option>
+                            <option value="code">Code</option>
+                            <option value="image">Image</option>
+                          </select>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <button
+                            type="button"
+                            className="a11y-btn"
+                            disabled={idx === 0}
+                            onClick={() => moveEnBlock(idx, idx - 1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="a11y-btn"
+                            disabled={idx === enDraft.blocks.length - 1}
+                            onClick={() => moveEnBlock(idx, idx + 1)}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-link"
+                            onClick={() => removeEnBlock(block.id)}
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      </div>
+
+                      {block.type === 'heading' && (
+                        <input
+                          type="text"
+                          className="search-input"
+                          value={block.value}
+                          onChange={(e) => updateEnBlock(block.id, { value: e.target.value })}
+                        />
+                      )}
+                      {block.type === 'paragraph' && (
+                        <textarea
+                          rows={4}
+                          className="search-input"
+                          value={block.value}
+                          onChange={(e) => updateEnBlock(block.id, { value: e.target.value })}
+                        />
+                      )}
+                      {block.type === 'code' && (
+                        <textarea
+                          rows={5}
+                          className="search-input"
+                          style={{ fontFamily: 'var(--font-mono)' }}
+                          value={block.value}
+                          onChange={(e) => updateEnBlock(block.id, { value: e.target.value })}
+                        />
+                      )}
+                      {block.type === 'image' && (
+                        <div className="form-grid">
+                          <input
+                            type="text"
+                            className="search-input"
+                            placeholder="Image URL"
+                            value={block.value}
+                            onChange={(e) => updateEnBlock(block.id, { value: e.target.value })}
+                          />
+                          <input
+                            type="text"
+                            className="search-input"
+                            placeholder="Alt text (EN)"
+                            value={block.alt ?? ''}
+                            onChange={(e) => updateEnBlock(block.id, { alt: e.target.value })}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </>
+          )
+        ) : (
+          <>
+            <section className="studio-meta prose">
           <div className="form-grid">
             <div className="form-field">
               <label htmlFor="post-title">Título</label>
@@ -1045,6 +1337,8 @@ export function BlogStudioPage() {
             ))}
           </div>
         </section>
+          </>
+        )}
 
         <div className="form-actions" style={{ marginTop: '1.75rem' }}>
           <button type="submit" className="btn btn-primary" disabled={translating || saving}>
@@ -1158,14 +1452,6 @@ export function BlogStudioPage() {
                   </div>
                 ))}
               </div>
-              <label className="review-check">
-                <input
-                  type="checkbox"
-                  checked={ptChecked}
-                  onChange={(e) => setPtChecked(e.target.checked)}
-                />
-                <span>Validei a versão em Português (PT-BR)</span>
-              </label>
             </div>
 
             <div className="review-column">
@@ -1296,23 +1582,23 @@ export function BlogStudioPage() {
                   ))}
                 </div>
               </div>
-
-              <label className="review-check">
-                <input
-                  type="checkbox"
-                  checked={enChecked}
-                  onChange={(e) => setEnChecked(e.target.checked)}
-                />
-                <span>Validei a versão em Inglês (EN)</span>
-              </label>
             </div>
           </div>
 
-          <div className="form-actions" style={{ marginTop: '1.5rem' }}>
+          <label className="review-check" style={{ marginTop: '1.25rem' }}>
+            <input
+              type="checkbox"
+              checked={bothValidated}
+              onChange={(e) => setBothValidated(e.target.checked)}
+            />
+            <span>Confirmo que revisei e validei as duas versões (PT-BR e EN)</span>
+          </label>
+
+          <div className="form-actions" style={{ marginTop: '1rem' }}>
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saving || !ptChecked || !enChecked}
+              disabled={saving || !bothValidated}
               onClick={handleConfirmPublishPair}
             >
               {saving ? 'Publicando PT-BR + EN...' : 'Publicar Artigo (PT-BR + EN)'}
