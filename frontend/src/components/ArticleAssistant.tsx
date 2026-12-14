@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import type { Locale } from '../config/i18n';
 import { BlogPost } from '../data/posts';
 
 type TtsState = 'idle' | 'speaking' | 'paused';
@@ -61,21 +62,22 @@ function splitIntoSpeechChunks(text: string, maxLen = 180): string[] {
   return chunks;
 }
 
-function pickBestPtBrVoice(): SpeechSynthesisVoice | null {
+function pickBestVoice(locale: Locale): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  const ptVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('pt'));
-  if (ptVoices.length === 0) return null;
+  const prefix = locale === 'en' ? 'en' : 'pt';
+  const langVoices = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+  if (langVoices.length === 0) return null;
 
-  const preferred = ptVoices.find(
+  const preferred = langVoices.find(
     (v) =>
-      /google|microsoft|luciana|camila|natural/i.test(v.name) &&
+      /google|microsoft|luciana|camila|natural|aria|jenny/i.test(v.name) &&
       !/espeak/i.test(v.name),
   );
   if (preferred) return preferred;
 
-  const nonEspeak = ptVoices.find((v) => !/espeak/i.test(v.name));
-  return nonEspeak ?? ptVoices[0];
+  const nonEspeak = langVoices.find((v) => !/espeak/i.test(v.name));
+  return nonEspeak ?? langVoices[0];
 }
 
 function buildExtractiveSummary(post: BlogPost): string {
@@ -121,7 +123,14 @@ function buildLocalAnswer(post: BlogPost, question: string): string {
     : `Resumo relacionado do artigo: ${post.description}`;
 }
 
-export function ArticleAssistant({ post }: { post: BlogPost }) {
+export function ArticleAssistant({
+  post,
+  locale = 'pt-BR',
+}: {
+  post: BlogPost;
+  locale?: Locale;
+}) {
+  const isEn = locale === 'en';
   const [ttsState, setTtsState] = useState<TtsState>('idle');
   const [ttsRate, setTtsRate] = useState<number>(1.25);
   const rateRef = useRef<number>(1.25);
@@ -178,9 +187,9 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     }
     chunkIndexRef.current = index;
     const utterance = new SpeechSynthesisUtterance(chunks[index]);
-    utterance.lang = 'pt-BR';
+    utterance.lang = locale;
     utterance.rate = rateRef.current;
-    const voice = pickBestPtBrVoice();
+    const voice = pickBestVoice(locale);
     if (voice) utterance.voice = voice;
 
     utterance.onend = () => {
@@ -208,7 +217,7 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
     }
     chunkIndexRef.current = index;
     const audio = new Audio(
-      `/api/tts?q=${encodeURIComponent(chunks[index])}`,
+      `/api/tts?tl=${encodeURIComponent(locale)}&q=${encodeURIComponent(chunks[index])}`,
     );
     audio.playbackRate = rateRef.current;
     audioRef.current = audio;
@@ -296,8 +305,9 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
           messages: [
             {
               role: 'system',
-              content:
-                'Você é um assistente técnico objetivo. Responda em português do Brasil usando EXCLUSIVAMENTE o conteúdo do artigo fornecido abaixo. Se algo não estiver no artigo, diga claramente que não consta no texto.',
+              content: isEn
+                ? 'You are an objective technical assistant. Answer in English using EXCLUSIVELY the content of the article provided below. If something is not in the article, clearly state that it is not in the text.'
+                : 'Você é um assistente técnico objetivo. Responda em português do Brasil usando EXCLUSIVAMENTE o conteúdo do artigo fornecido abaixo. Se algo não estiver no artigo, diga claramente que não consta no texto.',
             },
             {
               role: 'user',
@@ -319,7 +329,9 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
 
   function handleSummarize() {
     askPollinations(
-      'Faça um resumo claro e direto em 3 a 5 tópicos curtos dos principais pontos deste artigo.',
+      isEn
+        ? 'Provide a clear, concise summary in 3 to 5 bullet points of the main takeaways from this article.'
+        : 'Faça um resumo claro e direto em 3 a 5 tópicos curtos dos principais pontos deste artigo.',
       () => buildExtractiveSummary(post),
     );
   }
@@ -340,26 +352,35 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
   }
 
   return (
-    <section className="article-assistant" aria-label="Ferramentas de leitura e IA">
+    <section
+      className="article-assistant"
+      aria-label={isEn ? 'Reading and AI tools' : 'Ferramentas de leitura e IA'}
+    >
       <div className="assistant-toolbar">
         <div className="assistant-group">
           {ttsState === 'idle' ? (
             <button type="button" className="btn btn-secondary" onClick={handleSpeak}>
-              ▶ Ouvir artigo (TTS)
+              {isEn ? '▶ Listen to article (TTS)' : '▶ Ouvir artigo (TTS)'}
             </button>
           ) : (
             <>
               <button type="button" className="btn btn-secondary" onClick={handlePauseResume}>
-                {ttsState === 'speaking' ? '❚❚ Pausar' : '▶ Continuar'}
+                {ttsState === 'speaking'
+                  ? isEn
+                    ? '❚❚ Pause'
+                    : '❚❚ Pausar'
+                  : isEn
+                    ? '▶ Resume'
+                    : '▶ Continuar'}
               </button>
               <button type="button" className="btn btn-secondary" onClick={handleStop}>
-                ■ Parar
+                {isEn ? '■ Stop' : '■ Parar'}
               </button>
             </>
           )}
           <select
             className="block-type-select"
-            aria-label="Velocidade da leitura"
+            aria-label={isEn ? 'Reading speed' : 'Velocidade da leitura'}
             value={ttsRate}
             onChange={(e) => handleRateChange(Number(e.target.value))}
           >
@@ -377,7 +398,13 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
           onClick={handleSummarize}
           disabled={aiLoading}
         >
-          {aiLoading ? 'Gerando...' : '✦ Resumir com IA'}
+          {aiLoading
+            ? isEn
+              ? 'Generating...'
+              : 'Gerando...'
+            : isEn
+              ? '✦ Summarize with AI'
+              : '✦ Resumir com IA'}
         </button>
       </div>
 
@@ -385,12 +412,14 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
         <input
           type="text"
           className="search-input"
-          placeholder="Pergunte algo sobre este artigo..."
+          placeholder={
+            isEn ? 'Ask something about this article...' : 'Pergunte algo sobre este artigo...'
+          }
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
         <button type="submit" className="btn btn-secondary" disabled={aiLoading}>
-          Perguntar
+          {isEn ? 'Ask' : 'Perguntar'}
         </button>
       </form>
 
@@ -398,10 +427,10 @@ export function ArticleAssistant({ post }: { post: BlogPost }) {
         <div className="assistant-output" aria-live="polite">
           <div className="studio-block-header">
             <span className="eyebrow" style={{ margin: 0 }}>
-              Resposta baseada no artigo
+              {isEn ? 'Answer based on the article' : 'Resposta baseada no artigo'}
             </span>
             <button type="button" className="btn-link" onClick={() => setAiOutput('')}>
-              Fechar
+              {isEn ? 'Close' : 'Fechar'}
             </button>
           </div>
           <div className="assistant-output-text">{aiOutput}</div>

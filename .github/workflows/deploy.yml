@@ -50,3 +50,39 @@ jobs:
             git reset --hard origin/main
             docker compose up -d --build --remove-orphans
             docker image prune -f
+
+      - name: Wait for production /en routes & submit IndexNow
+        run: |
+          set -e
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" https://wescley.dev/en || true)
+            if [ "$code" = "200" ]; then
+              echo "Production /en is live (HTTP 200)."
+              break
+            fi
+            if [ "$i" = "24" ]; then
+              echo "Timed out waiting for https://wescley.dev/en (last HTTP $code)"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          curl -fsS -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{
+              "host": "wescley.dev",
+              "key": "82e67b1f7f804861a9f667f8afd6a583",
+              "keyLocation": "https://wescley.dev/82e67b1f7f804861a9f667f8afd6a583.txt",
+              "urlList": [
+                "https://wescley.dev/",
+                "https://wescley.dev/sobre",
+                "https://wescley.dev/projetos",
+                "https://wescley.dev/blog",
+                "https://wescley.dev/contato",
+                "https://wescley.dev/en",
+                "https://wescley.dev/en/about",
+                "https://wescley.dev/en/projects",
+                "https://wescley.dev/en/blog",
+                "https://wescley.dev/en/contact"
+              ]
+            }' || echo "IndexNow submission returned non-zero status"

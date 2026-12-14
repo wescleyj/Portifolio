@@ -7,8 +7,29 @@ const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
 const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a583';
 const SITE_URL = 'https://wescley.dev';
+
+const STATIC_ROUTE_PAIRS = [
+  { pt: '/', en: '/en', lastmod: '2026-12-14', changefreq: 'weekly', priority: '1.0' },
+  { pt: '/sobre', en: '/en/about', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.9' },
+  { pt: '/projetos', en: '/en/projects', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.9' },
+  { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.8' },
+  { pt: '/contato', en: '/en/contact', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.8' },
+];
+
+function normalizeLang(post) {
+  return post?.lang === 'en' ? 'en' : 'pt-BR';
+}
+
+function findSiblingPost(posts, post) {
+  if (!post?.translationKey) return undefined;
+  const lang = normalizeLang(post);
+  return posts.find(
+    (p) => p.translationKey === post.translationKey && normalizeLang(p) !== lang,
+  );
+}
 const FRONTEND_TEMPLATE_URL =
   process.env.FRONTEND_TEMPLATE_URL || 'http://portifolio/blog-template.html';
 const TEMPLATE_FILE = process.env.TEMPLATE_FILE || '';
@@ -43,6 +64,8 @@ const MIME_TYPES = {
 const SEED_POSTS = [
   {
     slug: 'arquitetura-seo-de-entidade-e-geo',
+    lang: 'pt-BR',
+    translationKey: 'arquitetura-seo-de-entidade-e-geo',
     title: 'Como estruturar um portfólio para SEO de Entidade e Motores de IA (GEO)',
     seoTitle: 'SEO de Entidade e GEO em Portfólios — Wescley Júnior',
     description:
@@ -214,8 +237,25 @@ function truncateSeoText(text, maxLength) {
   return `${base.replace(/[.,;:!?-]+$/, '')}…`;
 }
 
-function buildBlogPostHeadTags(post) {
-  const canonicalUrl = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
+function buildBlogPostHeadTags(post, posts) {
+  const lang = normalizeLang(post);
+  const isEn = lang === 'en';
+  const blogPrefix = isEn ? '/en/blog/' : '/blog/';
+  const canonicalUrl = `${SITE_URL}${blogPrefix}${encodeURIComponent(post.slug)}`;
+  const sibling = findSiblingPost(posts, post);
+  const ptUrl =
+    lang === 'pt-BR'
+      ? canonicalUrl
+      : sibling
+        ? `${SITE_URL}/blog/${encodeURIComponent(sibling.slug)}`
+        : null;
+  const enUrl =
+    lang === 'en'
+      ? canonicalUrl
+      : sibling
+        ? `${SITE_URL}/en/blog/${encodeURIComponent(sibling.slug)}`
+        : null;
+
   const rawSeoTitle = String(post.seoTitle || post.seo_title || '').trim();
   const titleSuffix = ' — Wescley Júnior';
   const fullTitle = `${post.title}${titleSuffix}`;
@@ -228,11 +268,25 @@ function buildBlogPostHeadTags(post) {
   const description =
     rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
   const tags = Array.isArray(post.tags) ? post.tags.filter((t) => typeof t === 'string' && t.trim()) : [];
-  const keywords = [...tags, 'Wescley Júnior', 'blog técnico', 'engenharia de software'].join(', ');
+  const keywords = [
+    ...tags,
+    'Wescley Júnior',
+    isEn ? 'tech blog' : 'blog técnico',
+    isEn ? 'software engineering' : 'engenharia de software',
+  ].join(', ');
   const ogImage = resolveOgImage(post);
   const ogImageAlt = `${post.title} — Wescley Júnior`;
   const datePublished = String(post.datePublished || '');
   const dateModified = String(post.dateModified || post.datePublished || '');
+
+  const hreflangTags =
+    ptUrl && enUrl
+      ? [
+          `<link rel="alternate" hreflang="pt-BR" href="${escapeHtml(ptUrl)}" />`,
+          `<link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}" />`,
+          `<link rel="alternate" hreflang="x-default" href="${escapeHtml(ptUrl)}" />`,
+        ]
+      : [];
 
   const headTags = [
     `<title>${escapeHtml(title)}</title>`,
@@ -241,7 +295,11 @@ function buildBlogPostHeadTags(post) {
     `<meta name="author" content="Wescley Júnior Gonçalves Navarro" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
-    `<meta property="og:locale" content="pt_BR" />`,
+    ...hreflangTags,
+    `<meta property="og:locale" content="${isEn ? 'en_US' : 'pt_BR'}" />`,
+    ...(sibling
+      ? [`<meta property="og:locale:alternate" content="${isEn ? 'pt_BR' : 'en_US'}" />`]
+      : []),
     `<meta property="og:type" content="article" />`,
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
@@ -267,6 +325,7 @@ function buildBlogPostHeadTags(post) {
   const jsonLdObj = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
+    inLanguage: lang,
     headline: post.title,
     description,
     url: canonicalUrl,
@@ -291,6 +350,7 @@ function buildBlogPostHeadTags(post) {
 }
 
 function buildBlogPostBodyHtml(post) {
+  const isEn = normalizeLang(post) === 'en';
   const tags = Array.isArray(post?.tags)
     ? post.tags.filter((t) => typeof t === 'string' && t.trim())
     : [];
@@ -300,7 +360,7 @@ function buildBlogPostBodyHtml(post) {
   const lead = String(post?.description || post?.excerpt || '');
 
   const metaParts = [
-    '<span>Por Wescley Júnior Gonçalves Navarro</span>',
+    `<span>${isEn ? 'By Wescley Júnior Gonçalves Navarro' : 'Por Wescley Júnior Gonçalves Navarro'}</span>`,
     ...(datePublished
       ? [`<span>·</span><time datetime="${escapeHtml(datePublished)}">${escapeHtml(datePublished)}</time>`]
       : []),
@@ -335,7 +395,7 @@ function buildBlogPostBodyHtml(post) {
 
   return [
     `<article data-ssr-fallback="true" class="page-blog-post">`,
-    `<nav class="back-nav" aria-label="Navegação do artigo"><a href="/blog">← Voltar para todos os artigos</a></nav>`,
+    `<nav class="back-nav" aria-label="${isEn ? 'Article navigation' : 'Navegação do artigo'}"><a href="${isEn ? '/en/blog' : '/blog'}">${isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</a></nav>`,
     `<header class="page-header">`,
     `<div class="post-meta">${metaParts}</div>`,
     `<h1>${escapeHtml(post.title)}</h1>`,
@@ -348,41 +408,59 @@ function buildBlogPostBodyHtml(post) {
 }
 
 function buildSitemapXml(posts) {
-  const staticRoutes = [
-    { loc: 'https://wescley.dev/', lastmod: '2026-12-10', changefreq: 'weekly', priority: '1.0' },
-    { loc: 'https://wescley.dev/sobre', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.9' },
-    { loc: 'https://wescley.dev/projetos', lastmod: '2026-12-10', changefreq: 'weekly', priority: '0.9' },
-    { loc: 'https://wescley.dev/blog', lastmod: '2026-12-10', changefreq: 'weekly', priority: '0.8' },
-    { loc: 'https://wescley.dev/contato', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.8' },
+  const renderXhtmlLinks = (ptUrl, enUrl) => [
+    `    <xhtml:link rel="alternate" hreflang="pt-BR" href="${escapeXml(ptUrl)}" />`,
+    `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enUrl)}" />`,
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(ptUrl)}" />`,
   ];
 
-  const postRoutes = posts.map((post) => ({
-    loc: `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`,
-    lastmod: String(post.dateModified || post.datePublished || '2026-12-10'),
-    changefreq: 'monthly',
-    priority: '0.7',
-  }));
-
-  const urls = [...staticRoutes, ...postRoutes]
-    .map(
-      (u) => `  <url>
-    <loc>${escapeXml(u.loc)}</loc>
-    <lastmod>${escapeXml(u.lastmod)}</lastmod>
-    <changefreq>${u.changefreq}</changefreq>
-    <priority>${u.priority}</priority>
+  const staticBlocks = STATIC_ROUTE_PAIRS.flatMap((pair) => {
+    const ptLoc = `${SITE_URL}${pair.pt}`;
+    const enLoc = `${SITE_URL}${pair.en}`;
+    const links = renderXhtmlLinks(ptLoc, enLoc);
+    return [ptLoc, enLoc].map(
+      (loc) => `  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <lastmod>${escapeXml(pair.lastmod)}</lastmod>
+    <changefreq>${pair.changefreq}</changefreq>
+    <priority>${pair.priority}</priority>
+${links.join('\n')}
   </url>`,
-    )
-    .join('\n');
+    );
+  });
+
+  const postBlocks = posts.map((post) => {
+    const lang = normalizeLang(post);
+    const isEn = lang === 'en';
+    const loc = `${SITE_URL}${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(post.slug)}`;
+    const lastmod = String(post.dateModified || post.datePublished || '2026-12-14');
+    const sibling = findSiblingPost(posts, post);
+    const links = sibling
+      ? renderXhtmlLinks(
+          isEn ? `${SITE_URL}/blog/${encodeURIComponent(sibling.slug)}` : loc,
+          isEn ? loc : `${SITE_URL}/en/blog/${encodeURIComponent(sibling.slug)}`,
+        )
+      : [];
+
+    return `  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <lastmod>${escapeXml(lastmod)}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>${links.length > 0 ? `\n${links.join('\n')}` : ''}
+  </url>`;
+  });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${[...staticBlocks, ...postBlocks].join('\n')}
 </urlset>
 `;
 }
 
 function buildRssXml(posts) {
   const items = posts
+    .filter((post) => normalizeLang(post) === 'pt-BR')
     .map((post) => {
       const link = `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`;
       const pubDate = new Date(`${post.datePublished || '2026-12-10'}T12:00:00Z`).toUTCString();
@@ -409,6 +487,146 @@ ${items}
 `;
 }
 
+function slugifyEn(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+async function translatePostWithGemini({ apiKey, model, post }) {
+  const effectiveKey = String(apiKey || GEMINI_API_KEY || '').trim();
+  if (!effectiveKey) {
+    throw new Error(
+      'Chave API do Google AI Studio não configurada. Informe a chave no Studio ou defina GEMINI_API_KEY no servidor.',
+    );
+  }
+  const effectiveModel = String(model || 'gemini-2.5-flash').trim();
+  const blocks = Array.isArray(post?.blocks) ? post.blocks : [];
+
+  const systemInstruction = [
+    'You are an expert technical translator translating a software engineering blog article from Brazilian Portuguese (pt-BR) to clear, natural English (en-US).',
+    'Return ONLY valid JSON matching this schema:',
+    '{',
+    '  "slug": "url-safe-english-kebab-case-slug",',
+    '  "title": "translated article title",',
+    '  "seoTitle": "concise SEO title (max 60 chars, keep — Wescley Júnior if present)",',
+    '  "description": "translated short description",',
+    '  "seoDescription": "concise SEO description (max 155 chars)",',
+    '  "tags": ["translated tag 1", "..."],',
+    '  "blocks": [',
+    '    { "id": "same id as input", "type": "same type as input", "value": "translated text or original", "alt": "translated alt text if image" }',
+    '  ]',
+    '}',
+    'CRITICAL RULES:',
+    '1. Keep the exact same number of blocks in the exact same order, with the exact same "id" and "type".',
+    '2. For "heading" and "paragraph" blocks: translate "value" naturally, preserving Markdown links [text](url) and LaTeX math ($...$ or $$...$$) intact.',
+    '3. For "code" blocks: DO NOT translate or modify "value" at all — copy it verbatim.',
+    '4. For "image" blocks: DO NOT modify "value" (the image URL) at all — copy it verbatim. Translate ONLY "alt".',
+  ].join('\n');
+
+  const inputPayload = {
+    title: String(post?.title || ''),
+    seoTitle: String(post?.seoTitle || ''),
+    description: String(post?.description || ''),
+    seoDescription: String(post?.seoDescription || ''),
+    tags: Array.isArray(post?.tags) ? post.tags : [],
+    blocks: blocks.map((b) => ({
+      id: String(b.id || ''),
+      type: b.type,
+      value: b.type === 'code' || b.type === 'image' ? (b.type === 'image' ? String(b.value || '') : '[CODE_BLOCK_OMITTED_PRESERVE]') : String(b.value || ''),
+      alt: b.type === 'image' ? String(b.alt || '') : undefined,
+    })),
+  };
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveModel)}:generateContent?key=${encodeURIComponent(effectiveKey)}`;
+  const apiRes = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: JSON.stringify(inputPayload) }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  const apiData = await apiRes.json().catch(() => ({}));
+  if (!apiRes.ok) {
+    const msg = apiData?.error?.message || `Gemini API error HTTP ${apiRes.status}`;
+    throw new Error(msg);
+  }
+
+  const rawText = apiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error('Resposta vazia da API do Google AI Studio.');
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    parsed = JSON.parse(cleaned);
+  }
+
+  const translatedBlocksById = new Map(
+    (Array.isArray(parsed?.blocks) ? parsed.blocks : []).map((b, idx) => [String(b?.id || idx), b]),
+  );
+
+  const mergedBlocks = blocks.map((orig, idx) => {
+    const candidate =
+      translatedBlocksById.get(String(orig.id)) ||
+      (Array.isArray(parsed?.blocks) ? parsed.blocks[idx] : undefined);
+
+    if (orig.type === 'code') {
+      return { id: orig.id, type: 'code', value: orig.value };
+    }
+    if (orig.type === 'image') {
+      return {
+        id: orig.id,
+        type: 'image',
+        value: orig.value,
+        alt: typeof candidate?.alt === 'string' ? candidate.alt : orig.alt || '',
+      };
+    }
+    return {
+      id: orig.id,
+      type: orig.type,
+      value: typeof candidate?.value === 'string' && candidate.value.trim() ? candidate.value : orig.value,
+    };
+  });
+
+  const translatedTitle =
+    typeof parsed?.title === 'string' && parsed.title.trim() ? parsed.title.trim() : String(post?.title || '');
+
+  return {
+    slug: slugifyEn(parsed?.slug || translatedTitle) || 'english-article',
+    title: translatedTitle,
+    seoTitle: typeof parsed?.seoTitle === 'string' ? parsed.seoTitle.trim() : '',
+    description:
+      typeof parsed?.description === 'string' && parsed.description.trim()
+        ? parsed.description.trim()
+        : String(post?.description || ''),
+    seoDescription: typeof parsed?.seoDescription === 'string' ? parsed.seoDescription.trim() : '',
+    tags: Array.isArray(parsed?.tags)
+      ? parsed.tags.map((t) => String(t).trim()).filter(Boolean)
+      : Array.isArray(post?.tags)
+        ? post.tags
+        : [],
+    blocks: mergedBlocks,
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
@@ -431,10 +649,16 @@ const server = http.createServer(async (req, res) => {
     return res.end(req.method === 'HEAD' ? undefined : rss);
   }
 
-  if ((req.method === 'GET' || req.method === 'HEAD') && pathname.startsWith('/blog/')) {
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    (pathname.startsWith('/blog/') || pathname.startsWith('/en/blog/'))
+  ) {
+    const isEnRoute = pathname.startsWith('/en/blog/');
+    const prefix = isEnRoute ? '/en/blog/' : '/blog/';
+    const targetLang = isEnRoute ? 'en' : 'pt-BR';
     let slug = '';
     try {
-      slug = decodeURIComponent(pathname.slice('/blog/'.length).replace(/\/+$/, ''));
+      slug = decodeURIComponent(pathname.slice(prefix.length).replace(/\/+$/, ''));
     } catch {
       slug = '';
     }
@@ -444,12 +668,16 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const template = await getHtmlTemplate();
-      const post = readPosts().find((p) => p.slug === slug);
+      const posts = readPosts();
+      const post = posts.find((p) => p.slug === slug && normalizeLang(p) === targetLang);
 
       if (post) {
-        const html = template
-          .replace('<!--app-head-->', buildBlogPostHeadTags(post))
+        let html = template
+          .replace('<!--app-head-->', buildBlogPostHeadTags(post, posts))
           .replace('<!--app-html-->', buildBlogPostBodyHtml(post));
+        if (isEnRoute) {
+          html = html.replace('<html lang="pt-BR">', '<html lang="en">');
+        }
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'public, max-age=300',
@@ -458,14 +686,18 @@ const server = http.createServer(async (req, res) => {
       }
 
       const notFoundHead = [
-        '<title>Artigo não encontrado — Wescley Júnior</title>',
+        `<title>${isEnRoute ? 'Article not found — Wescley Júnior' : 'Artigo não encontrado — Wescley Júnior'}</title>`,
         '<meta name="robots" content="noindex, follow" />',
       ].join('\n    ');
-      const notFoundBody =
-        '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><div class="hero-actions"><a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a></div></section></div></main>';
-      const html = template
+      const notFoundBody = isEnRoute
+        ? '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">404 Error · Article not found</p><h1>Article not found</h1><p class="lead">The requested article does not exist or has been moved.</p><div class="hero-actions"><a href="/en/blog" class="btn btn-primary">Back to blog</a><a href="/en" class="btn btn-secondary">Home page</a></div></section></div></main>'
+        : '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><div class="hero-actions"><a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a></div></section></div></main>';
+      let html = template
         .replace('<!--app-head-->', notFoundHead)
         .replace('<!--app-html-->', notFoundBody);
+      if (isEnRoute) {
+        html = html.replace('<html lang="pt-BR">', '<html lang="en">');
+      }
       res.writeHead(404, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -532,14 +764,100 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/posts') {
-    return sendJson(res, 200, readPosts());
+    const posts = readPosts().map((p) => ({ ...p, lang: normalizeLang(p) }));
+    const showAll = reqUrl.searchParams.get('all') === '1';
+    if (showAll) {
+      return sendJson(res, 200, posts);
+    }
+    const langParam = reqUrl.searchParams.get('lang') === 'en' ? 'en' : 'pt-BR';
+    return sendJson(
+      res,
+      200,
+      posts.filter((p) => normalizeLang(p) === langParam),
+    );
   }
 
   if (req.method === 'GET' && pathname.startsWith('/api/posts/')) {
     const slug = decodeURIComponent(pathname.slice('/api/posts/'.length));
-    const post = readPosts().find((p) => p.slug === slug);
+    const langParam = reqUrl.searchParams.get('lang');
+    const posts = readPosts();
+    const post = langParam
+      ? posts.find((p) => p.slug === slug && normalizeLang(p) === (langParam === 'en' ? 'en' : 'pt-BR'))
+      : posts.find((p) => p.slug === slug);
     if (!post) return sendJson(res, 404, { error: 'Not found' });
-    return sendJson(res, 200, post);
+    const sibling = findSiblingPost(posts, post);
+    return sendJson(res, 200, {
+      ...post,
+      lang: normalizeLang(post),
+      alternateSlug: sibling?.slug,
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/translate') {
+    if (!isAuthorized(req)) {
+      return sendJson(res, 401, { error: 'Unauthorized' });
+    }
+    try {
+      const body = await readJsonBody(req);
+      const translated = await translatePostWithGemini({
+        apiKey: body?.apiKey,
+        model: body?.model,
+        post: body?.post,
+      });
+      return sendJson(res, 200, translated);
+    } catch (err) {
+      return sendJson(res, 400, {
+        error: err instanceof Error ? err.message : 'Translation failed',
+      });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/posts/pair') {
+    if (!isAuthorized(req)) {
+      return sendJson(res, 401, { error: 'Unauthorized' });
+    }
+    try {
+      const body = await readJsonBody(req);
+      const pt = body?.pt;
+      const en = body?.en;
+      if (
+        !pt ||
+        !en ||
+        typeof pt.slug !== 'string' ||
+        !pt.slug.trim() ||
+        typeof pt.title !== 'string' ||
+        typeof en.slug !== 'string' ||
+        !en.slug.trim() ||
+        typeof en.title !== 'string'
+      ) {
+        return sendJson(res, 400, { error: 'Invalid PT/EN post pair payload' });
+      }
+      const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
+      const ptPost = { ...pt, lang: 'pt-BR', translationKey };
+      const enPost = { ...en, lang: 'en', translationKey };
+
+      const existing = readPosts();
+      const filtered = existing.filter((p) => {
+        const pLang = normalizeLang(p);
+        if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
+        if (p.slug === enPost.slug && pLang === 'en') return false;
+        if (p.translationKey && p.translationKey === translationKey) return false;
+        return true;
+      });
+      filtered.unshift(enPost);
+      filtered.unshift(ptPost);
+      writePosts(filtered);
+
+      notifyIndexNow([
+        'https://wescley.dev/blog',
+        'https://wescley.dev/en/blog',
+        `https://wescley.dev/blog/${encodeURIComponent(ptPost.slug)}`,
+        `https://wescley.dev/en/blog/${encodeURIComponent(enPost.slug)}`,
+      ]);
+      return sendJson(res, 200, { pt: ptPost, en: enPost });
+    } catch (err) {
+      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+    }
   }
 
   if (req.method === 'POST' && pathname === '/api/posts') {
@@ -551,14 +869,23 @@ const server = http.createServer(async (req, res) => {
       if (!post || typeof post.slug !== 'string' || !post.slug.trim() || typeof post.title !== 'string') {
         return sendJson(res, 400, { error: 'Invalid post payload' });
       }
-      const posts = readPosts().filter((p) => p.slug !== post.slug);
-      posts.unshift(post);
+      const lang = normalizeLang(post);
+      const normalizedPost = {
+        ...post,
+        lang,
+        translationKey: post.translationKey || post.slug,
+      };
+      const posts = readPosts().filter(
+        (p) => !(p.slug === normalizedPost.slug && normalizeLang(p) === lang),
+      );
+      posts.unshift(normalizedPost);
       writePosts(posts);
+      const isEn = lang === 'en';
       notifyIndexNow([
-        'https://wescley.dev/blog',
-        `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`,
+        `https://wescley.dev${isEn ? '/en/blog' : '/blog'}`,
+        `https://wescley.dev${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(normalizedPost.slug)}`,
       ]);
-      return sendJson(res, 200, post);
+      return sendJson(res, 200, normalizedPost);
     } catch (err) {
       return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
@@ -569,11 +896,26 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { error: 'Unauthorized' });
     }
     const slug = decodeURIComponent(pathname.slice('/api/posts/'.length));
+    const langParam = reqUrl.searchParams.get('lang');
     const posts = readPosts();
-    const next = posts.filter((p) => p.slug !== slug);
+    const target = posts.find((p) =>
+      langParam
+        ? p.slug === slug && normalizeLang(p) === (langParam === 'en' ? 'en' : 'pt-BR')
+        : p.slug === slug,
+    );
+    const next = posts.filter((p) => {
+      if (langParam) {
+        return !(p.slug === slug && normalizeLang(p) === (langParam === 'en' ? 'en' : 'pt-BR'));
+      }
+      if (target?.translationKey && p.translationKey === target.translationKey) {
+        return false;
+      }
+      return p.slug !== slug;
+    });
     writePosts(next);
     notifyIndexNow([
       'https://wescley.dev/blog',
+      'https://wescley.dev/en/blog',
       `https://wescley.dev/blog/${encodeURIComponent(slug)}`,
     ]);
     return sendJson(res, 200, { ok: true, removed: posts.length - next.length });

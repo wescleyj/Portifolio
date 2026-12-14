@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
 import { getConsent, setConsent } from '../config/consent';
+import type { Locale } from '../config/i18n';
 
 interface CookieBannerProps {
+  locale?: Locale;
   forceOpen?: boolean;
   onClose?: () => void;
 }
 
-export function CookieBanner({ forceOpen = false, onClose }: CookieBannerProps) {
+export function CookieBanner({
+  locale = 'pt-BR',
+  forceOpen = false,
+  onClose,
+}: CookieBannerProps) {
+  const isEn = locale === 'en';
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -31,25 +38,37 @@ export function CookieBanner({ forceOpen = false, onClose }: CookieBannerProps) 
     <aside
       className="cookie-banner"
       role="dialog"
-      aria-label="Preferências de cookies e armazenamento"
+      aria-label={isEn ? 'Cookie and storage preferences' : 'Preferências de cookies e armazenamento'}
       aria-live="polite"
     >
       <div className="container cookie-inner">
         <div className="cookie-copy">
-          <strong>Cookies e Preferências (LGPD)</strong>
+          <strong>{isEn ? 'Cookies & Preferences' : 'Cookies e Preferências (LGPD)'}</strong>
           <p>
-            Este site não usa rastreadores de publicidade. O armazenamento opcional salva apenas
-            suas preferências de aparência e acessibilidade (tamanho da fonte, modo escuro e alto
-            contraste) entre visitas. Escolhendo <strong>Apenas essenciais</strong>, essas
-            preferências não são gravadas e quaisquer dados salvos anteriormente são apagados.
+            {isEn ? (
+              <>
+                This site does not use advertising trackers. Optional storage only saves your
+                appearance and accessibility preferences (font size, dark mode, high contrast)
+                across visits. Choosing <strong>Essential only</strong> avoids saving these
+                preferences and clears previously stored data.
+              </>
+            ) : (
+              <>
+                Este site não usa rastreadores de publicidade. O armazenamento opcional salva apenas
+                suas preferências de aparência e acessibilidade (tamanho da fonte, modo escuro e
+                alto contraste) entre visitas. Escolhendo <strong>Apenas essenciais</strong>,
+                essas preferências não são gravadas e quaisquer dados salvos anteriormente são
+                apagados.
+              </>
+            )}
           </p>
         </div>
         <div className="cookie-actions">
           <button type="button" className="btn btn-secondary" onClick={() => choose('essential')}>
-            Apenas essenciais
+            {isEn ? 'Essential only' : 'Apenas essenciais'}
           </button>
           <button type="button" className="btn btn-primary" onClick={() => choose('all')}>
-            Aceitar todos
+            {isEn ? 'Accept all' : 'Aceitar todos'}
           </button>
         </div>
       </div>

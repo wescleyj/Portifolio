@@ -6,10 +6,12 @@ import {
   canStorePreferences,
   CONSENT_EVENT,
 } from '../config/consent';
+import type { Locale } from '../config/i18n';
 
 const FONT_STEPS = [90, 100, 112, 125] as const;
 
-export function AccessibilityBar() {
+export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
+  const isEn = locale === 'en';
   const [fontScale, setFontScale] = useState<number>(100);
   const [highContrast, setHighContrast] = useState<boolean>(false);
   const [darkMode, setDarkMode] = useState<boolean>(false);
@@ -72,19 +74,19 @@ export function AccessibilityBar() {
   }
 
   return (
-    <div className="a11y-bar" role="region" aria-label="Acessibilidade e tema">
+    <div className="a11y-bar" role="region" aria-label={isEn ? 'Accessibility and theme' : 'Acessibilidade e tema'}>
       <a href="#main-content" className="skip-link">
-        Pular para o conteúdo principal
+        {isEn ? 'Skip to main content' : 'Pular para o conteúdo principal'}
       </a>
       <div className="container a11y-inner">
-        <span className="a11y-label">Acessibilidade</span>
+        <span className="a11y-label">{isEn ? 'Accessibility' : 'Acessibilidade'}</span>
         <div className="a11y-controls">
           <button
             type="button"
             className="a11y-btn"
             onClick={() => stepFont(-1)}
             disabled={fontScale === FONT_STEPS[0]}
-            aria-label="Diminuir tamanho da fonte"
+            aria-label={isEn ? 'Decrease font size' : 'Diminuir tamanho da fonte'}
           >
             A-
           </button>
@@ -92,7 +94,7 @@ export function AccessibilityBar() {
             type="button"
             className="a11y-btn"
             onClick={() => setFontScale(100)}
-            aria-label="Restaurar tamanho padrão da fonte"
+            aria-label={isEn ? 'Reset font size' : 'Restaurar tamanho padrão da fonte'}
           >
             A ({fontScale}%)
           </button>
@@ -101,7 +103,7 @@ export function AccessibilityBar() {
             className="a11y-btn"
             onClick={() => stepFont(1)}
             disabled={fontScale === FONT_STEPS[FONT_STEPS.length - 1]}
-            aria-label="Aumentar tamanho da fonte"
+            aria-label={isEn ? 'Increase font size' : 'Aumentar tamanho da fonte'}
           >
             A+
           </button>
@@ -114,7 +116,7 @@ export function AccessibilityBar() {
               setDarkMode((prev) => !prev);
             }}
           >
-            Modo escuro
+            {isEn ? 'Dark mode' : 'Modo escuro'}
           </button>
           <button
             type="button"
@@ -122,7 +124,7 @@ export function AccessibilityBar() {
             aria-pressed={highContrast}
             onClick={() => setHighContrast((prev) => !prev)}
           >
-            Alto contraste
+            {isEn ? 'High contrast' : 'Alto contraste'}
           </button>
         </div>
       </div>

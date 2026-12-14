@@ -1,3 +1,5 @@
+import type { Locale } from '../config/i18n';
+
 export interface BlogSection {
   heading?: string;
   paragraphs: string[];
@@ -10,6 +12,9 @@ export interface BlogSection {
 
 export interface BlogPost {
   slug: string;
+  lang?: Locale;
+  translationKey?: string;
+  alternateSlug?: string;
   title: string;
   seoTitle?: string;
   seo_title?: string;
@@ -24,9 +29,37 @@ export interface BlogPost {
   sections: BlogSection[];
 }
 
+export interface TranslationBlockInput {
+  id: string;
+  type: 'heading' | 'paragraph' | 'code' | 'image';
+  value: string;
+  alt?: string;
+}
+
+export interface TranslationPostInput {
+  title: string;
+  seoTitle?: string;
+  description: string;
+  seoDescription?: string;
+  tags: string[];
+  blocks: TranslationBlockInput[];
+}
+
+export interface TranslatedPostOutput {
+  slug: string;
+  title: string;
+  seoTitle?: string;
+  description: string;
+  seoDescription?: string;
+  tags: string[];
+  blocks: TranslationBlockInput[];
+}
+
 export const POSTS: BlogPost[] = [
   {
     slug: 'arquitetura-seo-de-entidade-e-geo',
+    lang: 'pt-BR',
+    translationKey: 'arquitetura-seo-de-entidade-e-geo',
     title: 'Como estruturar um portfólio para SEO de Entidade e Motores de IA (GEO)',
     seoTitle: 'SEO de Entidade e GEO em Portfólios — Wescley Júnior',
     description:
@@ -73,6 +106,7 @@ export function estimateReadTime(
   title: string,
   description: string,
   sections: BlogSection[],
+  lang: Locale = 'pt-BR',
 ): string {
   const textParts = [title, description];
   for (const s of sections) {
@@ -86,28 +120,42 @@ export function estimateReadTime(
     .split(/\s+/)
     .filter(Boolean).length;
   const minutes = Math.max(1, Math.ceil(words / 200));
-  return `${minutes} min de leitura`;
+  return lang === 'en' ? `${minutes} min read` : `${minutes} min de leitura`;
 }
 
-export async function fetchPosts(): Promise<BlogPost[]> {
+export async function fetchPosts(lang?: Locale, all?: boolean): Promise<BlogPost[]> {
   try {
-    const res = await fetch('/api/posts', { cache: 'no-store' });
+    const params = new URLSearchParams();
+    if (all) {
+      params.set('all', '1');
+    } else if (lang) {
+      params.set('lang', lang);
+    }
+    const qs = params.toString();
+    const res = await fetch(`/api/posts${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('Failed to fetch posts');
     const data = await res.json();
     return Array.isArray(data) ? data : POSTS;
   } catch {
-    return POSTS;
+    if (all) return POSTS;
+    return POSTS.filter((p) => (p.lang ?? 'pt-BR') === (lang ?? 'pt-BR'));
   }
 }
 
-export async function fetchPostBySlug(slug: string): Promise<BlogPost | undefined> {
+export async function fetchPostBySlug(
+  slug: string,
+  lang: Locale = 'pt-BR',
+): Promise<BlogPost | undefined> {
   try {
-    const res = await fetch(`/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+    const params = new URLSearchParams({ lang });
+    const res = await fetch(`/api/posts/${encodeURIComponent(slug)}?${params.toString()}`, {
+      cache: 'no-store',
+    });
     if (res.status === 404) return undefined;
     if (!res.ok) throw new Error('Failed to fetch post');
     return (await res.json()) as BlogPost;
   } catch {
-    return POSTS.find((p) => p.slug === slug);
+    return POSTS.find((p) => p.slug === slug && (p.lang ?? 'pt-BR') === lang);
   }
 }
 
@@ -134,8 +182,48 @@ export async function publishPost(post: BlogPost, hash: string): Promise<BlogPos
   return (await res.json()) as BlogPost;
 }
 
-export async function deletePostApi(slug: string, hash: string): Promise<void> {
-  const res = await fetch(`/api/posts/${encodeURIComponent(slug)}`, {
+export async function publishPostPair(
+  pt: BlogPost,
+  en: BlogPost,
+  hash: string,
+): Promise<{ pt: BlogPost; en: BlogPost }> {
+  const res = await fetch('/api/posts/pair', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Studio-Hash': hash,
+    },
+    body: JSON.stringify({ pt, en }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Falha ao publicar artigos PT-BR e EN no servidor.');
+  }
+  return (await res.json()) as { pt: BlogPost; en: BlogPost };
+}
+
+export async function translatePostApi(
+  payload: { apiKey?: string; model: string; post: TranslationPostInput },
+  hash: string,
+): Promise<TranslatedPostOutput> {
+  const res = await fetch('/api/translate', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Studio-Hash': hash,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Falha ao traduzir artigo com AI Studio.');
+  }
+  return (await res.json()) as TranslatedPostOutput;
+}
+
+export async function deletePostApi(slug: string, hash: string, lang?: Locale): Promise<void> {
+  const qs = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+  const res = await fetch(`/api/posts/${encodeURIComponent(slug)}${qs}`, {
     method: 'DELETE',
     headers: { 'X-Studio-Hash': hash },
   });
@@ -170,6 +258,6 @@ export async function uploadImageApi(file: File, hash: string): Promise<string> 
   return data.url;
 }
 
-export function getPostBySlug(slug: string): BlogPost | undefined {
-  return POSTS.find((post) => post.slug === slug);
+export function getPostBySlug(slug: string, lang: Locale = 'pt-BR'): BlogPost | undefined {
+  return POSTS.find((post) => post.slug === slug && (post.lang ?? 'pt-BR') === lang);
 }

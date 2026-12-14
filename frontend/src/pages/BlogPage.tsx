@@ -1,33 +1,44 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
 import { BlogPost, fetchPosts, POSTS } from '../data/posts';
 
 export function BlogPage() {
-  const [posts, setPosts] = useState<BlogPost[]>(POSTS);
+  const { pathname } = useLocation();
+  const locale = getLocaleFromPath(pathname);
+  const isEn = locale === 'en';
+  const allLabel = isEn ? 'All' : 'Todos';
+  const blogBase = isEn ? '/en/blog' : '/blog';
+
+  const [posts, setPosts] = useState<BlogPost[]>(() =>
+    POSTS.filter((p) => (p.lang ?? 'pt-BR') === locale),
+  );
   const [query, setQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState<string>('Todos');
+  const [selectedTag, setSelectedTag] = useState<string>(allLabel);
 
   useEffect(() => {
+    setSelectedTag(allLabel);
+    setPosts(POSTS.filter((p) => (p.lang ?? 'pt-BR') === locale));
     let active = true;
-    fetchPosts().then((loaded) => {
+    fetchPosts(locale).then((loaded) => {
       if (active) setPosts(loaded);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [locale, allLabel]);
 
   const allTags = useMemo(() => {
     const tags = new Set<string>();
     posts.forEach((post) => post.tags.forEach((tag) => tags.add(tag)));
-    return ['Todos', ...Array.from(tags)];
-  }, [posts]);
+    return [allLabel, ...Array.from(tags)];
+  }, [posts, allLabel]);
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return posts.filter((post) => {
-      const matchesTag = selectedTag === 'Todos' || post.tags.includes(selectedTag);
+      const matchesTag = selectedTag === allLabel || post.tags.includes(selectedTag);
       if (!matchesTag) return false;
       if (!normalizedQuery) return true;
       return (
@@ -36,30 +47,55 @@ export function BlogPage() {
         post.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
       );
     });
-  }, [posts, query, selectedTag]);
+  }, [posts, query, selectedTag, allLabel]);
 
   return (
     <article className="page-blog">
       <header className="page-header">
-        <p className="eyebrow">Autoridade Temática &amp; Publicações Técnicas</p>
-        <h1>Blog Técnico — {ENTITY.shortName}</h1>
+        <p className="eyebrow">
+          {isEn
+            ? 'Topical Authority & Technical Publications'
+            : 'Autoridade Temática & Publicações Técnicas'}
+        </p>
+        <h1>{isEn ? `Tech Blog — ${ENTITY.shortName}` : `Blog Técnico — ${ENTITY.shortName}`}</h1>
         <p className="lead">
-          Artigos técnicos originais, estudos de caso de arquitetura e resoluções de problemas em
-          Engenharia de Computação, Python, Django REST, Java, C e desenvolvimento web por{' '}
-          <strong>{ENTITY.name}</strong>.
+          {isEn ? (
+            <>
+              Original technical articles, architecture case studies, and engineering notes on
+              Computer Engineering, Python, Django REST, Java, C, and web development by{' '}
+              <strong>{ENTITY.name}</strong>.
+            </>
+          ) : (
+            <>
+              Artigos técnicos originais, estudos de caso de arquitetura e resoluções de problemas
+              em Engenharia de Computação, Python, Django REST, Java, C e desenvolvimento web por{' '}
+              <strong>{ENTITY.name}</strong>.
+            </>
+          )}
         </p>
       </header>
 
-      <section className="blog-controls" aria-label="Pesquisar e filtrar artigos">
+      <section
+        className="blog-controls"
+        aria-label={isEn ? 'Search and filter articles' : 'Pesquisar e filtrar artigos'}
+      >
         <input
           type="search"
           className="search-input"
-          placeholder="Buscar por título, assunto ou tecnologia..."
+          placeholder={
+            isEn
+              ? 'Search by title, topic, or technology...'
+              : 'Buscar por título, assunto ou tecnologia...'
+          }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Buscar artigos"
+          aria-label={isEn ? 'Search articles' : 'Buscar artigos'}
         />
-        <div className="filter-pills" role="group" aria-label="Filtrar por tag">
+        <div
+          className="filter-pills"
+          role="group"
+          aria-label={isEn ? 'Filter by tag' : 'Filtrar por tag'}
+        >
           {allTags.map((tag) => (
             <button
               key={tag}
@@ -73,23 +109,29 @@ export function BlogPage() {
         </div>
       </section>
 
-      <section className="blog-list" aria-label="Artigos publicados">
+      <section className="blog-list" aria-label={isEn ? 'Published articles' : 'Artigos publicados'}>
         {filteredPosts.length === 0 ? (
           <div className="post-card">
-            <p>Nenhum artigo encontrado para "{query}".</p>
+            <p>
+              {isEn
+                ? query
+                  ? `No articles found for "${query}".`
+                  : 'No translated articles published in English yet.'
+                : `Nenhum artigo encontrado para "${query}".`}
+            </p>
           </div>
         ) : (
           filteredPosts.map((post) => (
             <article key={post.slug} className="post-card">
               <div className="post-meta">
-                <span>Por {ENTITY.name}</span>
+                <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
                 <span> · </span>
                 <time dateTime={post.datePublished}>{post.datePublished}</time>
                 <span> · </span>
                 <span>{post.readTime}</span>
               </div>
               <h2>
-                <Link to={`/blog/${post.slug}`}>{post.title}</Link>
+                <Link to={`${blogBase}/${post.slug}`}>{post.title}</Link>
               </h2>
               <p>{post.excerpt}</p>
               <div className="post-card-footer">
@@ -100,8 +142,8 @@ export function BlogPage() {
                     </span>
                   ))}
                 </div>
-                <Link to={`/blog/${post.slug}`} className="read-more">
-                  Ler artigo →
+                <Link to={`${blogBase}/${post.slug}`} className="read-more">
+                  {isEn ? 'Read article →' : 'Ler artigo →'}
                 </Link>
               </div>
             </article>

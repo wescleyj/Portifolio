@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
 import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
+import { getLocaleFromPath, useAlternateUrl } from '../config/i18n';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
 import { BlogPost, fetchPostBySlug, getPostBySlug } from '../data/posts';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
-  const initialPost = slug ? getPostBySlug(slug) : undefined;
+  const { pathname } = useLocation();
+  const locale = getLocaleFromPath(pathname);
+  const isEn = locale === 'en';
+  const blogBase = isEn ? '/en/blog' : '/blog';
+  const { setAlternatePath } = useAlternateUrl();
+
+  const initialPost = slug ? getPostBySlug(slug, locale) : undefined;
   const [post, setPost] = useState<BlogPost | undefined>(initialPost);
   const [loading, setLoading] = useState<boolean>(!initialPost && Boolean(slug));
   const [progress, setProgress] = useState(0);
@@ -18,15 +25,16 @@ export function BlogPostPage() {
     if (!slug) {
       setPost(undefined);
       setLoading(false);
+      setAlternatePath(null);
       return;
     }
 
     let active = true;
-    const seed = getPostBySlug(slug);
+    const seed = getPostBySlug(slug, locale);
     setPost(seed);
     setLoading(!seed);
 
-    fetchPostBySlug(slug).then((loaded) => {
+    fetchPostBySlug(slug, locale).then((loaded) => {
       if (!active) return;
       setPost(loaded);
       setLoading(false);
@@ -34,8 +42,25 @@ export function BlogPostPage() {
 
     return () => {
       active = false;
+      setAlternatePath(null);
     };
-  }, [slug]);
+  }, [slug, locale, setAlternatePath]);
+
+  useEffect(() => {
+    if (!post) {
+      setAlternatePath(isEn ? '/blog' : '/en/blog');
+      return;
+    }
+    if (post.alternateSlug) {
+      setAlternatePath(
+        isEn
+          ? `/blog/${encodeURIComponent(post.alternateSlug)}`
+          : `/en/blog/${encodeURIComponent(post.alternateSlug)}`,
+      );
+    } else {
+      setAlternatePath(isEn ? '/blog' : '/en/blog');
+    }
+  }, [post, isEn, setAlternatePath]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -68,8 +93,8 @@ export function BlogPostPage() {
     return (
       <article className="page-blog-post">
         <header className="page-header">
-          <p className="eyebrow">Carregando</p>
-          <h1>Carregando artigo...</h1>
+          <p className="eyebrow">{isEn ? 'Loading' : 'Carregando'}</p>
+          <h1>{isEn ? 'Loading article...' : 'Carregando artigo...'}</h1>
         </header>
       </article>
     );
@@ -79,12 +104,16 @@ export function BlogPostPage() {
     return (
       <article className="page-blog-post">
         <header className="page-header">
-          <p className="eyebrow">404 · Artigo não encontrado</p>
-          <h1>Artigo não encontrado</h1>
-          <p className="lead">O artigo solicitado não existe ou foi movido.</p>
+          <p className="eyebrow">{isEn ? '404 · Article not found' : '404 · Artigo não encontrado'}</p>
+          <h1>{isEn ? 'Article not found' : 'Artigo não encontrado'}</h1>
+          <p className="lead">
+            {isEn
+              ? 'The requested article does not exist or has been moved.'
+              : 'O artigo solicitado não existe ou foi movido.'}
+          </p>
           <div className="hero-actions">
-            <Link to="/blog" className="btn btn-primary">
-              Voltar para o blog
+            <Link to={blogBase} className="btn btn-primary">
+              {isEn ? 'Back to blog' : 'Voltar para o blog'}
             </Link>
           </div>
         </header>
@@ -92,13 +121,14 @@ export function BlogPostPage() {
     );
   }
 
-  const url = `${SITE_URL}/blog/${post.slug}`;
+  const url = `${SITE_URL}${blogBase}/${post.slug}`;
   const schema = buildBlogPostingJsonLd({
     headline: post.title,
     description: post.description,
     url,
     datePublished: post.datePublished,
     dateModified: post.dateModified,
+    inLanguage: locale,
   });
 
   async function handleCopyUrl() {
@@ -120,7 +150,7 @@ export function BlogPostPage() {
         aria-valuenow={Math.round(progress)}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Progresso de leitura"
+        aria-label={isEn ? 'Reading progress' : 'Progresso de leitura'}
       />
 
       <script
@@ -128,13 +158,13 @@ export function BlogPostPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
 
-      <nav className="back-nav" aria-label="Navegação do artigo">
-        <Link to="/blog">← Voltar para todos os artigos</Link>
+      <nav className="back-nav" aria-label={isEn ? 'Article navigation' : 'Navegação do artigo'}>
+        <Link to={blogBase}>{isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</Link>
       </nav>
 
       <header className="page-header">
         <div className="post-meta">
-          <span>Por {ENTITY.name}</span>
+          <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
           <span>·</span>
           <time dateTime={post.datePublished}>{post.datePublished}</time>
           <span>·</span>
@@ -151,12 +181,12 @@ export function BlogPostPage() {
         </div>
       </header>
 
-      <ArticleAssistant post={post} />
+      <ArticleAssistant post={post} locale={locale} />
 
       {tocItems.length >= 2 && (
-        <nav className="article-toc" aria-label="Sumário do artigo">
+        <nav className="article-toc" aria-label={isEn ? 'Article table of contents' : 'Sumário do artigo'}>
           <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
-            Neste artigo
+            {isEn ? 'In this article' : 'Neste artigo'}
           </p>
           <ol>
             {tocItems.map((item) => (
@@ -193,11 +223,11 @@ export function BlogPostPage() {
 
         <footer className="article-share">
           <span className="eyebrow" style={{ margin: 0 }}>
-            Compartilhar artigo
+            {isEn ? 'Share article' : 'Compartilhar artigo'}
           </span>
           <div className="hero-actions">
             <button type="button" className="btn btn-secondary" onClick={handleCopyUrl}>
-              {copiedLink ? 'Link copiado!' : 'Copiar link'}
+              {copiedLink ? (isEn ? 'Link copied!' : 'Link copiado!') : isEn ? 'Copy link' : 'Copiar link'}
             </button>
             <a
               className="btn btn-secondary"

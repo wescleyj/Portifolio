@@ -1,7 +1,126 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
 
 export function SobrePage() {
+  const { pathname } = useLocation();
+  const isEn = getLocaleFromPath(pathname) === 'en';
+
+  if (isEn) {
+    return (
+      <article className="page-sobre">
+        <header className="page-header">
+          <p className="eyebrow">Biography &amp; Technical Identity</p>
+          <h1>About {ENTITY.name}</h1>
+        </header>
+
+        <section className="prose" aria-labelledby="bio-heading">
+          <h2 id="bio-heading">Biography</h2>
+          <p>
+            I am <strong>Wescley Júnior Gonçalves Navarro</strong>, a{' '}
+            <strong>Computer Engineering</strong> student at <strong>UFCIMG</strong> (formerly{' '}
+            <strong>CEFET-MG</strong> — Federal Center for Technological Education of Minas
+            Gerais), <strong>Software Development Intern at EloGroup</strong>, and{' '}
+            <strong>Project Director at Commit Jr.</strong>, a computing junior enterprise.
+          </p>
+          <p>
+            My work combines Computer Engineering fundamentals with hands-on full-stack
+            development and software architecture, primarily using <strong>Python</strong>{' '}
+            (including Django REST Framework), <strong>Java</strong>, <strong>C</strong>, and modern
+            web technologies such as <strong>React</strong> and <strong>TypeScript</strong>.
+          </p>
+        </section>
+
+        <section className="grid-section" aria-labelledby="formacao-heading">
+          <h2 id="formacao-heading">Education, Experience &amp; Stack</h2>
+          <div className="card-grid">
+            <div className="card">
+              <h3>Academic Background</h3>
+              <p>
+                B.Sc. student in <strong>Computer Engineering</strong> at <strong>UFCIMG</strong>{' '}
+                (formerly <strong>CEFET-MG</strong> — Federal Center for Technological Education of
+                Minas Gerais).
+              </p>
+            </div>
+            <div className="card">
+              <h3>Professional Experience &amp; Leadership</h3>
+              <p>
+                <strong>Software Development Intern at EloGroup</strong> and{' '}
+                <strong>Project Director at Commit Jr.</strong>, working on software delivery,
+                technical team leadership, architecture definition, and client systems.
+              </p>
+            </div>
+            <div className="card">
+              <h3>Tech Stack</h3>
+              <p>
+                C, Java, Python (Django REST), JavaScript, TypeScript, React (Vite), Vue.js,
+                Verilog, Shell Script, HTML/CSS, SQL, WordPress, n8n, Figma, Git, Linux, Docker, and
+                agile methodologies (Scrum/Kanban).
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="prose" aria-labelledby="timeline-heading">
+          <h2 id="timeline-heading">Timeline</h2>
+          <ol className="timeline">
+            <li className="timeline-item">
+              <span className="timeline-badge">Current</span>
+              <h3>Software Development Intern — EloGroup</h3>
+              <p>
+                Hands-on software development and engineering best practices in an enterprise
+                environment.
+              </p>
+            </li>
+            <li className="timeline-item">
+              <span className="timeline-badge">Current</span>
+              <h3>Project Director — Commit Jr.</h3>
+              <p>
+                Leading engineering teams, software architecture, project scoping, and delivery of
+                web systems for real clients.
+              </p>
+            </li>
+            <li className="timeline-item">
+              <span className="timeline-badge">Undergraduate</span>
+              <h3>Computer Engineering — UFCIMG (formerly CEFET-MG)</h3>
+              <p>
+                Solid foundation in algorithms, data structures, operating systems, computer
+                architecture (Verilog/MIPS), and relational databases.
+              </p>
+            </li>
+          </ol>
+        </section>
+
+        <section className="prose" aria-labelledby="redes-heading">
+          <h2 id="redes-heading">Official Profiles</h2>
+          <p>You can follow my work and reach out through my official profiles:</p>
+          <ul>
+            <li>
+              <a href={ENTITY.socialProfiles.linkedin} target="_blank" rel="noopener noreferrer me">
+                LinkedIn — Wescley Júnior Gonçalves Navarro
+              </a>
+            </li>
+            <li>
+              <a href={ENTITY.socialProfiles.github} target="_blank" rel="noopener noreferrer me">
+                GitHub — Repositories &amp; source code
+              </a>
+            </li>
+            <li>
+              <a href={ENTITY.socialProfiles.lattes} target="_blank" rel="noopener noreferrer me">
+                Lattes CV — Academic record (CNPq)
+              </a>
+            </li>
+          </ul>
+          <p style={{ marginTop: '1rem' }}>
+            <Link to="/en/contact" className="btn btn-secondary">
+              Go to contact page
+            </Link>
+          </p>
+        </section>
+      </article>
+    );
+  }
+
   return (
     <article className="page-sobre">
       <header className="page-header">

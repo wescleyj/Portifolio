@@ -6,12 +6,21 @@ import {
   deletePostApi,
   estimateReadTime,
   fetchPosts,
-  publishPost,
+  publishPostPair,
+  translatePostApi,
   uploadImageApi,
   verifyStudioHash,
 } from '../data/posts';
 
 const SESSION_HASH_KEY = 'wj_studio_hash';
+const GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
+const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+];
 
 type BlockType = 'heading' | 'paragraph' | 'code' | 'image';
 
@@ -20,6 +29,16 @@ interface EditorBlock {
   type: BlockType;
   value: string;
   alt?: string;
+}
+
+interface EnglishDraft {
+  slug: string;
+  title: string;
+  seoTitle: string;
+  description: string;
+  seoDescription: string;
+  tagsInput: string;
+  blocks: EditorBlock[];
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -216,6 +235,7 @@ export function BlogStudioPage() {
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
+  const [translationKey, setTranslationKey] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [seoTitle, setSeoTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -227,22 +247,36 @@ export function BlogStudioPage() {
     { id: '2', type: 'paragraph', value: '' },
   ]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [dropzoneActive, setDropzoneActive] = useState(false);
 
+  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [geminiModel, setGeminiModel] = useState(DEFAULT_GEMINI_MODELS[0]);
+  const [enDraft, setEnDraft] = useState<EnglishDraft | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [ptChecked, setPtChecked] = useState(false);
+  const [enChecked, setEnChecked] = useState(false);
+
   const authenticated = Boolean(studioHash);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+    const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE);
+    if (savedKey) setGeminiApiKey(savedKey);
+    if (savedModel) setGeminiModel(savedModel);
+
     const savedHash = sessionStorage.getItem(SESSION_HASH_KEY);
     if (savedHash) {
       verifyStudioHash(savedHash).then((ok) => {
         if (ok) {
           setStudioHash(savedHash);
-          fetchPosts().then(setPosts);
+          fetchPosts(undefined, true).then(setPosts);
         } else {
           sessionStorage.removeItem(SESSION_HASH_KEY);
         }
@@ -279,14 +313,30 @@ export function BlogStudioPage() {
       sessionStorage.setItem(SESSION_HASH_KEY, inputHash);
       setStudioHash(inputHash);
       setCredential('');
-      fetchPosts().then(setPosts);
+      fetchPosts(undefined, true).then(setPosts);
     } else {
       setAuthError('Credencial inválida ou STUDIO_HASH não configurado na VPS.');
     }
   }
 
+  function handleSaveAiConfig(nextKey: string, nextModel: string) {
+    setGeminiApiKey(nextKey);
+    setGeminiModel(nextModel);
+    if (typeof window !== 'undefined') {
+      if (nextKey.trim()) {
+        localStorage.setItem(GEMINI_KEY_STORAGE, nextKey.trim());
+      } else {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+      }
+      if (nextModel.trim()) {
+        localStorage.setItem(GEMINI_MODEL_STORAGE, nextModel.trim());
+      }
+    }
+  }
+
   function resetEditor() {
     setEditingSlug(null);
+    setTranslationKey(null);
     setTitle('');
     setSeoTitle('');
     setDescription('');
@@ -297,32 +347,64 @@ export function BlogStudioPage() {
       { id: '1', type: 'heading', value: 'Introdução' },
       { id: '2', type: 'paragraph', value: '' },
     ]);
+    setEnDraft(null);
+    setReviewOpen(false);
+    setPtChecked(false);
+    setEnChecked(false);
     setStatusMsg(null);
+    setErrorMsg(null);
   }
 
   function handleEditPost(post: BlogPost) {
-    setEditingSlug(post.slug);
-    setTitle(post.title);
-    setSeoTitle(post.seoTitle ?? post.seo_title ?? '');
-    setDescription(post.description);
-    setSeoDescription(post.seoDescription ?? post.seo_description ?? '');
-    setTagsInput(post.tags.join(', '));
-    setBlocks(sectionsToBlocks(post.sections));
+    const tKey = post.translationKey || post.slug;
+    const ptPost =
+      (post.lang ?? 'pt-BR') === 'pt-BR'
+        ? post
+        : posts.find((p) => p.translationKey === tKey && (p.lang ?? 'pt-BR') === 'pt-BR') ?? post;
+    const enPost = posts.find((p) => p.translationKey === tKey && p.lang === 'en');
+
+    setEditingSlug(ptPost.slug);
+    setTranslationKey(tKey);
+    setTitle(ptPost.title);
+    setSeoTitle(ptPost.seoTitle ?? ptPost.seo_title ?? '');
+    setDescription(ptPost.description);
+    setSeoDescription(ptPost.seoDescription ?? ptPost.seo_description ?? '');
+    setTagsInput(ptPost.tags.join(', '));
+    setBlocks(sectionsToBlocks(ptPost.sections));
+
+    if (enPost) {
+      setEnDraft({
+        slug: enPost.slug,
+        title: enPost.title,
+        seoTitle: enPost.seoTitle ?? enPost.seo_title ?? '',
+        description: enPost.description,
+        seoDescription: enPost.seoDescription ?? enPost.seo_description ?? '',
+        tagsInput: enPost.tags.join(', '),
+        blocks: sectionsToBlocks(enPost.sections),
+      });
+    } else {
+      setEnDraft(null);
+    }
+
+    setReviewOpen(false);
+    setPtChecked(false);
+    setEnChecked(false);
     setStatusMsg(null);
+    setErrorMsg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleDeletePost(slug: string) {
     try {
       await deletePostApi(slug, studioHash);
-      const updated = await fetchPosts();
+      const updated = await fetchPosts(undefined, true);
       setPosts(updated);
       if (editingSlug === slug) {
         resetEditor();
       }
-      setStatusMsg('Artigo removido permanentemente do blog.');
+      setStatusMsg('Artigo removido permanentemente do blog (PT-BR e EN).');
     } catch {
-      setStatusMsg('Erro ao remover artigo no servidor.');
+      setErrorMsg('Erro ao remover artigo no servidor.');
     }
   }
 
@@ -390,29 +472,104 @@ export function BlogStudioPage() {
   const computedSections = useMemo(() => buildSections(blocks), [blocks]);
 
   const computedReadTime = useMemo(
-    () => estimateReadTime(title, description, computedSections),
+    () => estimateReadTime(title, description, computedSections, 'pt-BR'),
     [title, description, computedSections],
   );
 
-  async function handlePublish(e: FormEvent) {
+  const ptPosts = useMemo(
+    () => posts.filter((p) => (p.lang ?? 'pt-BR') === 'pt-BR'),
+    [posts],
+  );
+
+  async function runAiTranslation() {
+    if (!title.trim()) return;
+    setTranslating(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const tags = tagsInput
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const translated = await translatePostApi(
+        {
+          apiKey: geminiApiKey.trim() || undefined,
+          model: geminiModel.trim() || DEFAULT_GEMINI_MODELS[0],
+          post: {
+            title: title.trim(),
+            seoTitle: seoTitle.trim() || undefined,
+            description: description.trim() || title.trim(),
+            seoDescription: seoDescription.trim() || undefined,
+            tags,
+            blocks,
+          },
+        },
+        studioHash,
+      );
+      setEnDraft({
+        slug: translated.slug,
+        title: translated.title,
+        seoTitle: translated.seoTitle ?? '',
+        description: translated.description,
+        seoDescription: translated.seoDescription ?? '',
+        tagsInput: translated.tags.join(', '),
+        blocks: translated.blocks,
+      });
+      setPtChecked(false);
+      setEnChecked(false);
+      setReviewOpen(true);
+      setStatusMsg('Tradução bloco a bloco concluída. Revise e dê check nas 2 versões para publicar.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao traduzir artigo com Google AI Studio.',
+      );
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function handleStartReview(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
 
+    if (enDraft) {
+      setPtChecked(false);
+      setEnChecked(false);
+      setReviewOpen(true);
+      setErrorMsg(null);
+      return;
+    }
+
+    await runAiTranslation();
+  }
+
+  async function handleConfirmPublishPair() {
+    if (!enDraft || !ptChecked || !enChecked) return;
+
     setSaving(true);
     setStatusMsg(null);
+    setErrorMsg(null);
 
     try {
       const today = new Date().toISOString().slice(0, 10);
-      const existing = posts.find((p) => p.slug === computedSlug);
+      const existingPt = posts.find(
+        (p) => p.slug === computedSlug && (p.lang ?? 'pt-BR') === 'pt-BR',
+      );
+      const sharedKey = translationKey || existingPt?.translationKey || computedSlug;
+      const existingEn = posts.find(
+        (p) => p.translationKey === sharedKey && p.lang === 'en',
+      );
 
-      const post: BlogPost = {
+      const ptPost: BlogPost = {
         slug: computedSlug,
+        lang: 'pt-BR',
+        translationKey: sharedKey,
         title: title.trim(),
         seoTitle: seoTitle.trim() || undefined,
         description: description.trim() || title.trim(),
         seoDescription: seoDescription.trim() || undefined,
-        datePublished: existing?.datePublished ?? today,
-        dateModified: existing ? today : undefined,
+        datePublished: existingPt?.datePublished ?? today,
+        dateModified: existingPt ? today : undefined,
         readTime: computedReadTime,
         tags: tagsInput
           .split(',')
@@ -422,13 +579,40 @@ export function BlogStudioPage() {
         sections: computedSections,
       };
 
-      await publishPost(post, studioHash);
-      const updated = await fetchPosts();
+      const enSections = buildSections(enDraft.blocks);
+      const enSlugClean = slugify(enDraft.slug || enDraft.title) || `${computedSlug}-en`;
+      const enPost: BlogPost = {
+        slug: enSlugClean,
+        lang: 'en',
+        translationKey: sharedKey,
+        title: enDraft.title.trim(),
+        seoTitle: enDraft.seoTitle.trim() || undefined,
+        description: enDraft.description.trim() || enDraft.title.trim(),
+        seoDescription: enDraft.seoDescription.trim() || undefined,
+        datePublished: existingEn?.datePublished ?? ptPost.datePublished,
+        dateModified: existingEn ? today : undefined,
+        readTime: estimateReadTime(enDraft.title, enDraft.description, enSections, 'en'),
+        tags: enDraft.tagsInput
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        excerpt: enDraft.description.trim() || enDraft.title.trim(),
+        sections: enSections,
+      };
+
+      await publishPostPair(ptPost, enPost, studioHash);
+      const updated = await fetchPosts(undefined, true);
       setPosts(updated);
-      setEditingSlug(post.slug);
-      setStatusMsg(`Artigo "${post.title}" publicado e visível para todos em /blog/${post.slug}!`);
-    } catch {
-      setStatusMsg('Erro ao salvar artigo no servidor.');
+      setEditingSlug(ptPost.slug);
+      setTranslationKey(sharedKey);
+      setReviewOpen(false);
+      setStatusMsg(
+        `Artigo publicado em PT-BR (/blog/${ptPost.slug}) e EN (/en/blog/${enPost.slug})!`,
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao salvar artigos PT-BR e EN no servidor.',
+      );
     } finally {
       setSaving(false);
     }
@@ -476,7 +660,59 @@ export function BlogStudioPage() {
         </p>
       </header>
 
-      <form onSubmit={handlePublish}>
+      <section className="prose" aria-labelledby="ai-config-heading">
+        <h2 id="ai-config-heading">Configuração Google AI Studio (Tradução EN)</h2>
+        <p>
+          Ao publicar ou editar um artigo, o Studio traduz bloco a bloco para inglês mantendo a
+          ordem, códigos e imagens (traduzindo o texto alt). A chave fica salva apenas neste
+          navegador (ou usa <code>GEMINI_API_KEY</code> no servidor, se configurada).
+        </p>
+        <div className="form-grid" style={{ marginTop: '0.85rem' }}>
+          <div className="form-field">
+            <label htmlFor="gemini-api-key">Chave API Google AI Studio (opcional se global)</label>
+            <input
+              id="gemini-api-key"
+              type="password"
+              value={geminiApiKey}
+              onChange={(e) => handleSaveAiConfig(e.target.value, geminiModel)}
+              placeholder="AIza..."
+              autoComplete="off"
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="gemini-model-preset">Modelo rápido (presets)</label>
+            <select
+              id="gemini-model-preset"
+              className="search-input"
+              value={DEFAULT_GEMINI_MODELS.includes(geminiModel) ? geminiModel : 'custom'}
+              onChange={(e) => {
+                if (e.target.value !== 'custom') {
+                  handleSaveAiConfig(geminiApiKey, e.target.value);
+                }
+              }}
+            >
+              {DEFAULT_GEMINI_MODELS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+              <option value="custom">Outro modelo (digite ao lado)</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="gemini-model-input">ID exato do modelo (editável)</label>
+            <input
+              id="gemini-model-input"
+              type="text"
+              value={geminiModel}
+              onChange={(e) => handleSaveAiConfig(geminiApiKey, e.target.value)}
+              placeholder="Ex: gemini-2.5-flash"
+            />
+          </div>
+        </div>
+      </section>
+
+      <form onSubmit={handleStartReview}>
         <section className="studio-meta prose">
           <div className="form-grid">
             <div className="form-field">
@@ -811,8 +1047,12 @@ export function BlogStudioPage() {
         </section>
 
         <div className="form-actions" style={{ marginTop: '1.75rem' }}>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Salvando...' : editingSlug ? 'Salvar alterações' : 'Publicar no blog'}
+          <button type="submit" className="btn btn-primary" disabled={translating || saving}>
+            {translating
+              ? 'Traduzindo com AI Studio...'
+              : enDraft
+                ? 'Revisar e Validar (PT-BR + EN)'
+                : 'Traduzir e Revisar (PT-BR + EN)'}
           </button>
           {editingSlug && (
             <button type="button" className="btn btn-secondary" onClick={resetEditor}>
@@ -824,6 +1064,12 @@ export function BlogStudioPage() {
           </Link>
         </div>
 
+        {errorMsg && (
+          <p className="form-status error" style={{ marginTop: '1rem' }} role="alert">
+            {errorMsg}
+          </p>
+        )}
+
         {statusMsg && (
           <p className="form-status success" style={{ marginTop: '1rem' }} role="status">
             {statusMsg}
@@ -831,37 +1077,288 @@ export function BlogStudioPage() {
         )}
       </form>
 
-      <section className="prose" style={{ marginTop: '3rem' }}>
-        <h2>Artigos Publicados ({posts.length})</h2>
-        <div className="studio-block-list">
-          {posts.map((post) => (
-            <div key={post.slug} className="studio-block">
-              <div className="studio-block-header">
-                <div>
-                  <strong>{post.title}</strong>
-                  <div className="post-meta" style={{ marginTop: '0.25rem', marginBottom: 0 }}>
-                    <span>{post.datePublished}</span> · <span>{post.readTime}</span>
+      {reviewOpen && enDraft && (
+        <section className="studio-review prose" aria-labelledby="review-heading">
+          <div className="studio-block-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <h2 id="review-heading" style={{ margin: 0 }}>
+              Validação Bilíngue (PT-BR + EN)
+            </h2>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={translating}
+                onClick={runAiTranslation}
+              >
+                {translating ? 'Re-traduzindo...' : 'Re-traduzir EN com IA'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setReviewOpen(false)}
+              >
+                Fechar revisão
+              </button>
+            </div>
+          </div>
+          <p>
+            Confira as duas versões abaixo. O artigo só sobe para o ar após você marcar o check nas
+            duas versões.
+          </p>
+
+          <div className="review-columns">
+            <div className="review-column">
+              <div className="review-col-head">
+                <span className="eyebrow" style={{ margin: 0 }}>
+                  Português (PT-BR)
+                </span>
+                <code>/blog/{computedSlug}</code>
+              </div>
+              <p>
+                <strong>Título:</strong> {title}
+              </p>
+              {seoTitle.trim() && (
+                <p>
+                  <strong>SEO Title:</strong> {seoTitle}
+                </p>
+              )}
+              <p>
+                <strong>Descrição:</strong> {description || title}
+              </p>
+              {seoDescription.trim() && (
+                <p>
+                  <strong>SEO Description:</strong> {seoDescription}
+                </p>
+              )}
+              <p>
+                <strong>Tags:</strong> {tagsInput}
+              </p>
+              <div className="studio-block-list">
+                {blocks.map((b, idx) => (
+                  <div key={b.id} className="studio-block">
+                    <div className="post-meta">
+                      #{idx + 1} · {b.type.toUpperCase()}
+                    </div>
+                    {b.type === 'image' ? (
+                      <div>
+                        <p style={{ marginBottom: '0.35rem' }}>
+                          <strong>Alt:</strong> {b.alt || '(vazio)'}
+                        </p>
+                        {b.value && (
+                          <img
+                            src={b.value}
+                            alt={b.alt || ''}
+                            style={{ maxHeight: '72px', border: '1px solid var(--border)' }}
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{b.value}</p>
+                    )}
                   </div>
+                ))}
+              </div>
+              <label className="review-check">
+                <input
+                  type="checkbox"
+                  checked={ptChecked}
+                  onChange={(e) => setPtChecked(e.target.checked)}
+                />
+                <span>Validei a versão em Português (PT-BR)</span>
+              </label>
+            </div>
+
+            <div className="review-column">
+              <div className="review-col-head">
+                <span className="eyebrow" style={{ margin: 0 }}>
+                  English (EN)
+                </span>
+                <code>/en/blog/{enDraft.slug}</code>
+              </div>
+
+              <div className="contact-form" style={{ marginTop: 0 }}>
+                <div className="form-field">
+                  <label htmlFor="en-title">Title (EN)</label>
+                  <input
+                    id="en-title"
+                    type="text"
+                    value={enDraft.title}
+                    onChange={(e) => setEnDraft({ ...enDraft, title: e.target.value })}
+                  />
                 </div>
-                <div className="project-links">
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => handleEditPost(post)}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => handleDeletePost(post.slug)}
-                  >
-                    Apagar
-                  </button>
+                <div className="form-field">
+                  <label htmlFor="en-slug">Slug (EN)</label>
+                  <input
+                    id="en-slug"
+                    type="text"
+                    value={enDraft.slug}
+                    onChange={(e) => setEnDraft({ ...enDraft, slug: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="en-desc">Description (EN)</label>
+                  <textarea
+                    id="en-desc"
+                    rows={2}
+                    value={enDraft.description}
+                    onChange={(e) => setEnDraft({ ...enDraft, description: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="en-seo-title">SEO Title (EN)</label>
+                  <input
+                    id="en-seo-title"
+                    type="text"
+                    value={enDraft.seoTitle}
+                    onChange={(e) => setEnDraft({ ...enDraft, seoTitle: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="en-seo-desc">SEO Description (EN)</label>
+                  <input
+                    id="en-seo-desc"
+                    type="text"
+                    value={enDraft.seoDescription}
+                    onChange={(e) => setEnDraft({ ...enDraft, seoDescription: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="en-tags">Tags (EN)</label>
+                  <input
+                    id="en-tags"
+                    type="text"
+                    value={enDraft.tagsInput}
+                    onChange={(e) => setEnDraft({ ...enDraft, tagsInput: e.target.value })}
+                  />
+                </div>
+
+                <div className="studio-block-list">
+                  {enDraft.blocks.map((b, idx) => (
+                    <div key={b.id} className="studio-block">
+                      <div className="post-meta">
+                        #{idx + 1} · {b.type.toUpperCase()}
+                      </div>
+                      {b.type === 'heading' && (
+                        <input
+                          type="text"
+                          className="search-input"
+                          value={b.value}
+                          onChange={(e) => {
+                            const nextBlocks = enDraft.blocks.map((item) =>
+                              item.id === b.id ? { ...item, value: e.target.value } : item,
+                            );
+                            setEnDraft({ ...enDraft, blocks: nextBlocks });
+                          }}
+                        />
+                      )}
+                      {b.type === 'paragraph' && (
+                        <textarea
+                          rows={4}
+                          className="search-input"
+                          value={b.value}
+                          onChange={(e) => {
+                            const nextBlocks = enDraft.blocks.map((item) =>
+                              item.id === b.id ? { ...item, value: e.target.value } : item,
+                            );
+                            setEnDraft({ ...enDraft, blocks: nextBlocks });
+                          }}
+                        />
+                      )}
+                      {b.type === 'code' && (
+                        <pre className="code-block" style={{ margin: 0 }}>
+                          <code>{b.value}</code>
+                        </pre>
+                      )}
+                      {b.type === 'image' && (
+                        <div style={{ display: 'grid', gap: '0.5rem' }}>
+                          <input
+                            type="text"
+                            className="search-input"
+                            placeholder="Image alt text (EN)"
+                            value={b.alt ?? ''}
+                            onChange={(e) => {
+                              const nextBlocks = enDraft.blocks.map((item) =>
+                                item.id === b.id ? { ...item, alt: e.target.value } : item,
+                              );
+                              setEnDraft({ ...enDraft, blocks: nextBlocks });
+                            }}
+                          />
+                          {b.value && (
+                            <img
+                              src={b.value}
+                              alt={b.alt || ''}
+                              style={{ maxHeight: '72px', border: '1px solid var(--border)' }}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
+
+              <label className="review-check">
+                <input
+                  type="checkbox"
+                  checked={enChecked}
+                  onChange={(e) => setEnChecked(e.target.checked)}
+                />
+                <span>Validei a versão em Inglês (EN)</span>
+              </label>
             </div>
-          ))}
+          </div>
+
+          <div className="form-actions" style={{ marginTop: '1.5rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving || !ptChecked || !enChecked}
+              onClick={handleConfirmPublishPair}
+            >
+              {saving ? 'Publicando PT-BR + EN...' : 'Publicar Artigo (PT-BR + EN)'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className="prose" style={{ marginTop: '3rem' }}>
+        <h2>Artigos Publicados ({ptPosts.length})</h2>
+        <div className="studio-block-list">
+          {ptPosts.map((post) => {
+            const tKey = post.translationKey || post.slug;
+            const enSibling = posts.find((p) => p.translationKey === tKey && p.lang === 'en');
+            return (
+              <div key={post.slug} className="studio-block">
+                <div className="studio-block-header">
+                  <div>
+                    <strong>{post.title}</strong>
+                    <div className="post-meta" style={{ marginTop: '0.25rem', marginBottom: 0 }}>
+                      <span>{post.datePublished}</span> · <span>{post.readTime}</span> ·{' '}
+                      <span className="tag" style={{ marginLeft: '0.25rem' }}>
+                        {enSibling ? `PT-BR + EN (/en/blog/${enSibling.slug})` : 'Somente PT-BR'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="project-links">
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => handleEditPost(post)}
+                    >
+                      {enSibling ? 'Editar / Atualizar EN' : 'Editar / Traduzir EN'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => handleDeletePost(post.slug)}
+                    >
+                      Apagar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
     </article>

@@ -1,7 +1,86 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
 
 export function HomePage() {
+  const { pathname } = useLocation();
+  const isEn = getLocaleFromPath(pathname) === 'en';
+
+  if (isEn) {
+    return (
+      <article className="page-home">
+        <section className="hero">
+          <p className="eyebrow">wescley.dev</p>
+          <h1>Wescley Júnior — Software Developer &amp; Computer Engineering</h1>
+          <p className="lead">
+            I am <strong>{ENTITY.name}</strong>, a{' '}
+            <strong>Computer Engineering student at UFCIMG (formerly CEFET-MG)</strong>, Software
+            Development Intern at <strong>EloGroup</strong>, software developer (Python, Java, C,
+            and web), and <strong>Project Director at Commit Jr.</strong>
+          </p>
+          <div className="hero-actions">
+            <Link to="/en/projects" className="btn btn-primary">
+              View projects
+            </Link>
+            <Link to="/en/about" className="btn btn-secondary">
+              Full biography
+            </Link>
+          </div>
+        </section>
+
+        <section className="grid-section" aria-labelledby="pilares-heading">
+          <h2 id="pilares-heading">Focus &amp; Technical Expertise</h2>
+          <div className="card-grid">
+            <div className="card">
+              <h3>Web Development &amp; APIs</h3>
+              <p>
+                Building modern applications with React (Vite) on the frontend and robust REST APIs
+                with Python and Django REST Framework, supported by Docker containerized
+                infrastructure.
+              </p>
+            </div>
+            <div className="card">
+              <h3>Software Engineering &amp; Systems</h3>
+              <p>
+                Strong foundation in algorithms, data structures, and systems programming using
+                Java, Python, and C at UFCIMG (formerly CEFET-MG).
+              </p>
+            </div>
+            <div className="card">
+              <h3>Leadership at Commit Jr.</h3>
+              <p>
+                As Project Director at Commit Jr., I lead engineering teams, architecture decisions,
+                agile deliveries, and quality assurance for real-world software solutions.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="hub-section" aria-labelledby="hub-heading">
+          <h2 id="hub-heading">Explore</h2>
+          <ul className="hub-list">
+            <li>
+              <Link to="/en/about">About me</Link>
+              <span> — Academic background at UFCIMG (formerly CEFET-MG), EloGroup, and Commit Jr.</span>
+            </li>
+            <li>
+              <Link to="/en/projects">Projects</Link>
+              <span> — Technical case studies, architecture, and GitHub repositories.</span>
+            </li>
+            <li>
+              <Link to="/en/blog">Tech Blog</Link>
+              <span> — Original articles on Computer Engineering and software architecture.</span>
+            </li>
+            <li>
+              <Link to="/en/contact">Contact</Link>
+              <span> — Send a direct message or reach out through official profiles.</span>
+            </li>
+          </ul>
+        </section>
+      </article>
+    );
+  }
+
   return (
     <article className="page-home">
       <section className="hero">

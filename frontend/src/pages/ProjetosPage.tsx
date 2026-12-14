@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ENTITY } from '../config/seo';
+import { useLocation } from 'react-router-dom';
+import { getLocaleFromPath } from '../config/i18n';
 
 interface ProjectItem {
   title: string;
@@ -11,7 +12,7 @@ interface ProjectItem {
   demoUrl?: string;
 }
 
-const PROJECTS: ProjectItem[] = [
+const PROJECTS_PT: ProjectItem[] = [
   {
     title: 'Portfólio Pessoal (wescley.dev)',
     summary:
@@ -81,34 +82,129 @@ const PROJECTS: ProjectItem[] = [
   },
 ];
 
-const PROJECT_FILTERS = ['Todos', 'Python', 'Java', 'Linguagem C', 'React', 'Verilog', 'SQL'] as const;
+const PROJECTS_EN: ProjectItem[] = [
+  {
+    title: 'Personal Portfolio (wescley.dev)',
+    summary:
+      'Personal platform optimized for Entity SEO and GEO (Generative Engine Optimization) with static pre-rendering.',
+    problem:
+      'Pure client-rendered SPAs make immediate parsing harder for search crawlers and AI engines.',
+    architecture:
+      'React + Vite frontend with SSG build via StaticRouter, Schema.org structured data (ProfilePage + Person), robots.txt, and llms.txt served via Nginx behind Caddy.',
+    stack: ['React', 'Vite', 'TypeScript', 'SSG', 'Schema.org', 'Docker'],
+    repoUrl: 'https://github.com/wescleyj/Portifolio',
+    demoUrl: 'https://wescley.dev/en',
+  },
+  {
+    title: 'Social Network MVP',
+    summary:
+      'Modern, responsive social network platform built with Django REST Framework on the backend and React (Vite) on the frontend.',
+    problem:
+      'Building a complete decoupled web application with authentication, feed, user interactions, and a RESTful API.',
+    architecture:
+      'Python backend with Django REST Framework exposing REST endpoints and a React (Vite) + JavaScript SPA frontend.',
+    stack: ['Python', 'Django REST', 'React', 'Vite', 'JavaScript'],
+    repoUrl: 'https://github.com/wescleyj/Rede-social-MVP',
+  },
+  {
+    title: 'Lumiere — Movie Management Platform',
+    summary:
+      'Web platform and relational database for online movie streaming management, built for DB I and DB Lab I courses at UFCIMG (formerly CEFET-MG).',
+    problem:
+      'Modeling and integrating a consistent relational database with a web interface for catalog, users, and media management.',
+    architecture:
+      'JavaScript web application integrated with a normalized SQL relational database.',
+    stack: ['JavaScript', 'SQL', 'Relational Database', 'Web'],
+    repoUrl: 'https://github.com/wescleyj/Lumiere',
+  },
+  {
+    title: 'Autonomous Robot Vision (C)',
+    summary:
+      'Image processing system in C for autonomous robot navigation using pattern matching algorithms (DFA/KMP).',
+    problem:
+      'Analyzing track geometry and detecting physical obstacles with minimal computational overhead on embedded/low-level systems.',
+    architecture:
+      'Pure C implementation using Deterministic Finite Automata (DFA) and Knuth-Morris-Pratt (KMP) for pattern recognition.',
+    stack: ['C Language', 'Computer Vision', 'DFA', 'KMP', 'Algorithms'],
+    repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
+  },
+  {
+    title: 'Single-Cycle 32-bit MIPS Processor',
+    summary:
+      'Verilog implementation of a single-cycle 32-bit MIPS processor covering the full datapath.',
+    problem:
+      'Designing and simulating in hardware the complete execution of MIPS instructions in a single clock cycle.',
+    architecture:
+      'Hardware description in Verilog including Control Unit, ALU, Register File, and Instruction/Data Memory management.',
+    stack: ['Verilog', 'Computer Architecture', 'MIPS', 'Hardware'],
+    repoUrl: 'https://github.com/wescleyj/Processador-MIPS-32bits-Monociclo',
+  },
+  {
+    title: 'Vila da Folha — Java Management App',
+    summary:
+      'Desktop application developed in Java (Swing) for managing residents and missions using MVC architecture.',
+    problem:
+      'Structuring an object-oriented desktop application with clear separation of concerns and local persistence.',
+    architecture:
+      'Java Swing following the Model-View-Controller (MVC) pattern with CSV file data persistence.',
+    stack: ['Java', 'Java Swing', 'MVC', 'CSV'],
+    repoUrl: 'https://github.com/wescleyj/VilaDaFolha',
+  },
+];
+
+const PROJECT_FILTERS_PT = ['Todos', 'Python', 'Java', 'Linguagem C', 'React', 'Verilog', 'SQL'] as const;
+const PROJECT_FILTERS_EN = ['All', 'Python', 'Java', 'C Language', 'React', 'Verilog', 'SQL'] as const;
 
 export function ProjetosPage() {
+  const { pathname } = useLocation();
+  const isEn = getLocaleFromPath(pathname) === 'en';
+  const allLabel = isEn ? 'All' : 'Todos';
+  const projects = isEn ? PROJECTS_EN : PROJECTS_PT;
+  const filters = isEn ? PROJECT_FILTERS_EN : PROJECT_FILTERS_PT;
+
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
-  const [techFilter, setTechFilter] = useState<string>('Todos');
+  const [techFilter, setTechFilter] = useState<string>(allLabel);
+
+  const activeFilter = filters.includes(techFilter as never) ? techFilter : allLabel;
 
   const visibleProjects =
-    techFilter === 'Todos'
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.stack.some((s) => s.toLowerCase().includes(techFilter.toLowerCase())));
+    activeFilter === allLabel
+      ? projects
+      : projects.filter((p) =>
+          p.stack.some((s) => s.toLowerCase().includes(activeFilter.toLowerCase())),
+        );
 
   return (
     <article className="page-projetos">
       <header className="page-header">
-        <p className="eyebrow">Portfólio Técnico</p>
-        <h1>Projetos de Engenharia de Software</h1>
+        <p className="eyebrow">{isEn ? 'Technical Portfolio' : 'Portfólio Técnico'}</p>
+        <h1>{isEn ? 'Software Engineering Projects' : 'Projetos de Engenharia de Software'}</h1>
         <p className="lead">
-          Visão compacta dos sistemas que desenvolvi. Clique em{' '}
-          <strong>Ver detalhes</strong> em qualquer card para abrir o estudo de caso completo.
+          {isEn ? (
+            <>
+              Compact overview of systems I built. Click <strong>View details</strong> on any card
+              to open the full case study.
+            </>
+          ) : (
+            <>
+              Visão compacta dos sistemas que desenvolvi. Clique em{' '}
+              <strong>Ver detalhes</strong> em qualquer card para abrir o estudo de caso completo.
+            </>
+          )}
         </p>
       </header>
 
-      <div className="filter-pills" role="group" aria-label="Filtrar projetos por tecnologia" style={{ marginBottom: '1.5rem' }}>
-        {PROJECT_FILTERS.map((tech) => (
+      <div
+        className="filter-pills"
+        role="group"
+        aria-label={isEn ? 'Filter projects by technology' : 'Filtrar projetos por tecnologia'}
+        style={{ marginBottom: '1.5rem' }}
+      >
+        {filters.map((tech) => (
           <button
             key={tech}
             type="button"
-            className={`filter-pill${techFilter === tech ? ' active' : ''}`}
+            className={`filter-pill${activeFilter === tech ? ' active' : ''}`}
             onClick={() => setTechFilter(tech)}
           >
             {tech}
@@ -116,7 +212,7 @@ export function ProjetosPage() {
         ))}
       </div>
 
-      <section className="projects-grid" aria-label="Lista de projetos">
+      <section className="projects-grid" aria-label={isEn ? 'Project list' : 'Lista de projetos'}>
         {visibleProjects.map((project) => (
           <article key={project.title} className="project-card compact">
             <div className="project-card-body">
@@ -139,7 +235,7 @@ export function ProjetosPage() {
                 className="btn-link"
                 onClick={() => setSelectedProject(project)}
               >
-                Ver detalhes
+                {isEn ? 'View details' : 'Ver detalhes'}
               </button>
               <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
                 GitHub ↗
@@ -168,7 +264,7 @@ export function ProjetosPage() {
               <button
                 type="button"
                 className="modal-close"
-                aria-label="Fechar detalhes"
+                aria-label={isEn ? 'Close details' : 'Fechar detalhes'}
                 onClick={() => setSelectedProject(null)}
               >
                 ✕
@@ -177,15 +273,15 @@ export function ProjetosPage() {
             <p className="project-modal-summary">{selectedProject.summary}</p>
             <dl className="project-details">
               <div>
-                <dt>Problema resolvido</dt>
+                <dt>{isEn ? 'Problem solved' : 'Problema resolvido'}</dt>
                 <dd>{selectedProject.problem}</dd>
               </div>
               <div>
-                <dt>Arquitetura</dt>
+                <dt>{isEn ? 'Architecture' : 'Arquitetura'}</dt>
                 <dd>{selectedProject.architecture}</dd>
               </div>
               <div>
-                <dt>Tecnologias</dt>
+                <dt>{isEn ? 'Technologies' : 'Tecnologias'}</dt>
                 <dd className="tag-list">
                   {selectedProject.stack.map((tech) => (
                     <span key={tech} className="tag">
@@ -202,7 +298,7 @@ export function ProjetosPage() {
                 rel="noopener noreferrer"
                 className="btn btn-primary"
               >
-                Repositório no GitHub ↗
+                {isEn ? 'GitHub Repository ↗' : 'Repositório no GitHub ↗'}
               </a>
               {selectedProject.demoUrl && (
                 <a
@@ -211,7 +307,7 @@ export function ProjetosPage() {
                   rel="noopener noreferrer"
                   className="btn btn-secondary"
                 >
-                  Demonstração ↗
+                  {isEn ? 'Live Demo ↗' : 'Demonstração ↗'}
                 </a>
               )}
             </div>

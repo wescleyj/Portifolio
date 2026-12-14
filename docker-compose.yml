@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     environment:
       STUDIO_HASH: ${VITE_STUDIO_HASH:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - blog-data:/data
     networks:

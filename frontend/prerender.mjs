@@ -39,13 +39,23 @@ const routes = [
   '/blog',
   '/contato',
   '/blog/arquitetura-seo-de-entidade-e-geo',
+  '/en',
+  '/en/about',
+  '/en/projects',
+  '/en/blog',
+  '/en/contact',
 ];
 
 for (const route of routes) {
   const { html, head } = render(route);
-  const finalHtml = template
+  const isEn = route === '/en' || route.startsWith('/en/');
+  let finalHtml = template
     .replace('<!--app-head-->', head)
     .replace('<!--app-html-->', html);
+
+  if (isEn) {
+    finalHtml = finalHtml.replace('<html lang="pt-BR">', '<html lang="en">');
+  }
 
   const outPath =
     route === '/'

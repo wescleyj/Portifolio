@@ -1,5 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  getAlternateStaticPath,
+  getLocaleFromPath,
+  getStaticRoutePair,
+  useAlternateUrl,
+} from '../config/i18n';
 import { ENTITY, getRouteSeo } from '../config/seo';
 import { AccessibilityBar } from './AccessibilityBar';
 import { CookieBanner } from './CookieBanner';
@@ -10,13 +16,22 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { pathname } = useLocation();
+  const locale = getLocaleFromPath(pathname);
+  const isEn = locale === 'en';
+  const { alternatePath } = useAlternateUrl();
   const [cookieOpen, setCookieOpen] = useState(false);
   const [showTop, setShowTop] = useState(false);
+
+  const staticPair = getStaticRoutePair(pathname);
+  const resolvedAlternate = alternatePath ?? getAlternateStaticPath(pathname);
+  const ptSwitchHref = isEn ? resolvedAlternate : staticPair?.pt ?? pathname;
+  const enSwitchHref = isEn ? staticPair?.en ?? pathname : resolvedAlternate;
 
   useEffect(() => {
     const meta = getRouteSeo(pathname);
     document.title = meta.title;
-  }, [pathname]);
+    document.documentElement.lang = locale;
+  }, [pathname, locale]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -28,22 +43,55 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div className="site-shell">
-      <AccessibilityBar />
+      <AccessibilityBar locale={locale} />
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand" aria-label={ENTITY.name}>
+          <Link to={isEn ? '/en' : '/'} className="brand" aria-label={ENTITY.name}>
             <span className="brand-mark">&lt;/&gt;</span>
             <span>{ENTITY.shortName}</span>
           </Link>
-          <nav aria-label="Navegação principal" className="main-nav">
-            <NavLink to="/" end>
-              Início
-            </NavLink>
-            <NavLink to="/sobre">Sobre</NavLink>
-            <NavLink to="/projetos">Projetos</NavLink>
-            <NavLink to="/blog">Blog</NavLink>
-            <NavLink to="/contato">Contato</NavLink>
-          </nav>
+          <div className="header-right">
+            <nav
+              aria-label={isEn ? 'Main navigation' : 'Navegação principal'}
+              className="main-nav"
+            >
+              <NavLink to={isEn ? '/en' : '/'} end>
+                {isEn ? 'Home' : 'Início'}
+              </NavLink>
+              <NavLink to={isEn ? '/en/about' : '/sobre'}>
+                {isEn ? 'About' : 'Sobre'}
+              </NavLink>
+              <NavLink to={isEn ? '/en/projects' : '/projetos'}>
+                {isEn ? 'Projects' : 'Projetos'}
+              </NavLink>
+              <NavLink to={isEn ? '/en/blog' : '/blog'}>Blog</NavLink>
+              <NavLink to={isEn ? '/en/contact' : '/contato'}>
+                {isEn ? 'Contact' : 'Contato'}
+              </NavLink>
+            </nav>
+            <nav
+              className="lang-switcher"
+              aria-label={isEn ? 'Language switcher' : 'Selecionar idioma'}
+            >
+              <a
+                href={ptSwitchHref}
+                hrefLang="pt-BR"
+                className={`lang-link${!isEn ? ' active' : ''}`}
+                aria-current={!isEn ? 'page' : undefined}
+              >
+                PT
+              </a>
+              <span aria-hidden="true">/</span>
+              <a
+                href={enSwitchHref}
+                hrefLang="en"
+                className={`lang-link${isEn ? ' active' : ''}`}
+                aria-current={isEn ? 'page' : undefined}
+              >
+                EN
+              </a>
+            </nav>
+          </div>
         </div>
       </header>
 
@@ -56,10 +104,15 @@ export function Layout({ children }: LayoutProps) {
           <div>
             <p className="footer-name">{ENTITY.name}</p>
             <p className="footer-tagline">
-              Engenharia de Computação (UFCIMG, antigo CEFET-MG) · Estagiário na EloGroup · Diretor de Projetos na Commit Jr.
+              {isEn
+                ? 'Computer Engineering (UFCIMG, formerly CEFET-MG) · Software Dev Intern at EloGroup · Project Director at Commit Jr.'
+                : 'Engenharia de Computação (UFCIMG, antigo CEFET-MG) · Estagiário na EloGroup · Diretor de Projetos na Commit Jr.'}
             </p>
           </div>
-          <ul className="footer-links" aria-label="Perfis oficiais">
+          <ul
+            className="footer-links"
+            aria-label={isEn ? 'Official profiles' : 'Perfis oficiais'}
+          >
             <li>
               <a
                 href={ENTITY.socialProfiles.github}
@@ -109,13 +162,17 @@ export function Layout({ children }: LayoutProps) {
         <button
           type="button"
           className="back-to-top"
-          aria-label="Voltar ao topo"
+          aria-label={isEn ? 'Back to top' : 'Voltar ao topo'}
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         >
-          ↑ Topo
+          {isEn ? '↑ Top' : '↑ Topo'}
         </button>
       )}
-      <CookieBanner forceOpen={cookieOpen} onClose={() => setCookieOpen(false)} />
+      <CookieBanner
+        locale={locale}
+        forceOpen={cookieOpen}
+        onClose={() => setCookieOpen(false)}
+      />
     </div>
   );
 }
