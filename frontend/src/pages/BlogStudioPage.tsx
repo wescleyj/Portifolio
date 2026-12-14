@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SITE_URL } from '../config/seo';
 import {
   BlogPost,
   BlogSection,
@@ -140,7 +141,7 @@ function parseRawTextToBlocks(rawText: string): EditorBlock[] {
     const trimmed = chunk.trim();
     if (!trimmed) return;
 
-    const mdImageMatch = trimmed.match(/^!\[(.*?)\]\((https?:\/\/\S+)\)$/);
+    const mdImageMatch = trimmed.match(/^!\[(.*?)\]\(((?:https?:\/\/|\/)\S+)\)$/);
     if (mdImageMatch) {
       blocks.push({
         id: `auto-${Date.now()}-${counter++}`,
@@ -228,6 +229,43 @@ function parseRawTextToBlocks(rawText: string): EditorBlock[] {
   return blocks;
 }
 
+function absolutizeRelativeUrls(text: string, baseUrl = SITE_URL): string {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  return text
+    .replace(/(!?\[[^\]]*\]\()(\/(?!\/)[^)\s]+)(\))/g, `$1${cleanBase}$2$3`)
+    .replace(/(\b(?:href|src)=["'])(\/(?!\/)[^"']+)(["'])/g, `$1${cleanBase}$2$3`);
+}
+
+function blocksToRawText(
+  blocks: EditorBlock[],
+  absoluteUrls = false,
+  baseUrl = SITE_URL,
+): string {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const parts: string[] = [];
+
+  for (const block of blocks) {
+    const trimmed = block.value.trim();
+    if (!trimmed) continue;
+
+    if (block.type === 'heading') {
+      parts.push(`## ${trimmed}`);
+    } else if (block.type === 'paragraph') {
+      parts.push(absoluteUrls ? absolutizeRelativeUrls(trimmed, cleanBase) : trimmed);
+    } else if (block.type === 'code') {
+      parts.push(`\`\`\`\n${block.value}\n\`\`\``);
+    } else if (block.type === 'image') {
+      const url =
+        absoluteUrls && trimmed.startsWith('/') && !trimmed.startsWith('//')
+          ? `${cleanBase}${trimmed}`
+          : trimmed;
+      parts.push(`![${(block.alt ?? '').trim()}](${url})`);
+    }
+  }
+
+  return parts.join('\n\n');
+}
+
 export function BlogStudioPage() {
   const [studioHash, setStudioHash] = useState<string>('');
   const [credential, setCredential] = useState('');
@@ -261,6 +299,8 @@ export function BlogStudioPage() {
   const [enDraft, setEnDraft] = useState<EnglishDraft | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [bothValidated, setBothValidated] = useState(false);
+  const [exportAbsoluteUrls, setExportAbsoluteUrls] = useState(false);
+  const [copiedExport, setCopiedExport] = useState(false);
 
   const authenticated = Boolean(studioHash);
 
@@ -480,6 +520,36 @@ export function BlogStudioPage() {
     () => posts.filter((p) => (p.lang ?? 'pt-BR') === 'pt-BR'),
     [posts],
   );
+
+  const activeExportBlocks = useMemo(
+    () => (editorLang === 'en' && enDraft ? enDraft.blocks : blocks),
+    [editorLang, enDraft, blocks],
+  );
+
+  const exportedRawText = useMemo(
+    () => blocksToRawText(activeExportBlocks, exportAbsoluteUrls),
+    [activeExportBlocks, exportAbsoluteUrls],
+  );
+
+  async function handleCopyExportedText() {
+    if (!exportedRawText) return;
+    try {
+      await navigator.clipboard.writeText(exportedRawText);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = exportedRawText;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedExport(true);
+    setStatusMsg('Texto corrido copiado para a área de transferência.');
+    window.setTimeout(() => setCopiedExport(false), 2000);
+  }
 
   function initEmptyEnDraft() {
     setEnDraft({
@@ -1338,6 +1408,49 @@ export function BlogStudioPage() {
           </div>
         </section>
           </>
+        )}
+
+        {(editorLang === 'pt-BR' || enDraft) && (
+          <section className="prose" aria-labelledby="export-raw-heading" style={{ marginTop: '2rem' }}>
+            <h2 id="export-raw-heading">
+              Exportar Texto Corrido ({editorLang === 'en' ? 'EN' : 'PT-BR'})
+            </h2>
+            <p>
+              Copie o artigo inteiro em formato contínuo (Markdown) para revisar ou repostar em
+              outras plataformas como o dev.to.
+            </p>
+            <label className="review-check" style={{ marginTop: '0.75rem' }}>
+              <input
+                id="export-absolute-urls"
+                type="checkbox"
+                checked={exportAbsoluteUrls}
+                onChange={(e) => setExportAbsoluteUrls(e.target.checked)}
+              />
+              <span>
+                Substituir caminhos relativos (/images/..., /en/...) por URL absoluta ({SITE_URL}
+                /...) — ideal para dev.to
+              </span>
+            </label>
+            <div className="form-field" style={{ marginTop: '0.75rem' }}>
+              <textarea
+                rows={8}
+                className="search-input"
+                readOnly
+                aria-label="Texto corrido exportado"
+                value={exportedRawText}
+              />
+            </div>
+            <div className="form-actions" style={{ marginTop: '0.75rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={!exportedRawText}
+                onClick={handleCopyExportedText}
+              >
+                {copiedExport ? 'Copiado!' : 'Copiar texto corrido'}
+              </button>
+            </div>
+          </section>
         )}
 
         <div className="form-actions" style={{ marginTop: '1.75rem' }}>
