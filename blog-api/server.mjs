@@ -458,11 +458,12 @@ ${[...staticBlocks, ...postBlocks].join('\n')}
 `;
 }
 
-function buildRssXml(posts) {
+function buildRssXml(posts, lang = 'pt-BR') {
+  const isEn = lang === 'en';
   const items = posts
-    .filter((post) => normalizeLang(post) === 'pt-BR')
+    .filter((post) => normalizeLang(post) === lang)
     .map((post) => {
-      const link = `https://wescley.dev/blog/${encodeURIComponent(post.slug)}`;
+      const link = `https://wescley.dev${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(post.slug)}`;
       const pubDate = new Date(`${post.datePublished || '2026-12-10'}T12:00:00Z`).toUTCString();
       return `    <item>
       <title>${escapeXml(post.title)}</title>
@@ -477,10 +478,10 @@ function buildRssXml(posts) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>Blog Técnico — Wescley Júnior</title>
-    <link>https://wescley.dev/blog</link>
-    <description>Artigos técnicos sobre Engenharia de Computação, Python, Java, C e arquitetura de software.</description>
-    <language>pt-BR</language>
+    <title>${isEn ? 'Tech Blog — Wescley Júnior' : 'Blog Técnico — Wescley Júnior'}</title>
+    <link>${isEn ? 'https://wescley.dev/en/blog' : 'https://wescley.dev/blog'}</link>
+    <description>${isEn ? 'Technical articles on Computer Engineering, Python, Java, C, and software architecture.' : 'Artigos técnicos sobre Engenharia de Computação, Python, Java, C e arquitetura de software.'}</description>
+    <language>${lang}</language>
 ${items}
   </channel>
 </rss>
@@ -641,7 +642,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/rss.xml') {
-    const rss = buildRssXml(readPosts());
+    const rss = buildRssXml(readPosts(), 'pt-BR');
+    res.writeHead(200, {
+      'Content-Type': 'application/rss+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+    });
+    return res.end(req.method === 'HEAD' ? undefined : rss);
+  }
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/en/rss.xml') {
+    const rss = buildRssXml(readPosts(), 'en');
     res.writeHead(200, {
       'Content-Type': 'application/rss+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',

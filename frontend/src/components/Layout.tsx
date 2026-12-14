@@ -141,7 +141,7 @@ export function Layout({ children }: LayoutProps) {
               </a>
             </li>
             <li>
-              <a href="/rss.xml">RSS</a>
+              <a href={isEn ? '/en/rss.xml' : '/rss.xml'}>RSS</a>
             </li>
             <li>
               <a href="/llms.txt">llms.txt</a>
