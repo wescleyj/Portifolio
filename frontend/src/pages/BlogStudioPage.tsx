@@ -526,10 +526,15 @@ export function BlogStudioPage() {
     [editorLang, enDraft, blocks],
   );
 
-  const exportedRawText = useMemo(
-    () => blocksToRawText(activeExportBlocks, exportAbsoluteUrls),
-    [activeExportBlocks, exportAbsoluteUrls],
-  );
+  const exportedRawText = useMemo(() => {
+    const body = blocksToRawText(activeExportBlocks, exportAbsoluteUrls);
+    if (!body) return '';
+    const canonicalUrl =
+      editorLang === 'en' && enDraft
+        ? `${SITE_URL}/en/blog/${slugify(enDraft.slug || enDraft.title) || `${computedSlug}-en`}`
+        : `${SITE_URL}/blog/${computedSlug}`;
+    return `${body}\n\n---\n\n*Originally published at [wescley.dev](${canonicalUrl}).*`;
+  }, [activeExportBlocks, exportAbsoluteUrls, editorLang, enDraft, computedSlug]);
 
   async function handleCopyExportedText() {
     if (!exportedRawText) return;
