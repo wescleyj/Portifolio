@@ -1371,13 +1371,24 @@ html[data-theme='dark'] .btn-primary:hover {
 .studio-review {
   margin-top: 2rem;
   border-color: var(--border-strong);
+  width: min(1560px, calc(100vw - 3rem));
+  max-width: none;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .review-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
   margin-top: 1.25rem;
+}
+
+.review-column,
+.studio-review .studio-block {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .review-column {
@@ -1397,6 +1408,31 @@ html[data-theme='dark'] .btn-primary:hover {
   flex-wrap: wrap;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border);
+}
+
+.review-col-head code {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.review-column input,
+.review-column textarea,
+.review-column pre {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .studio-review {
+    width: 100%;
+    left: 0;
+    transform: none;
+  }
+
+  .review-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 .review-check {
