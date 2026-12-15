@@ -1,4 +1,3 @@
-import { getPostBySlug, POSTS } from '../data/posts';
 import { getLocaleFromPath, getStaticRoutePair, normalizePathname, type Locale } from './i18n';
 
 export interface RouteSeoMeta {
@@ -271,15 +270,6 @@ export function buildContactPageJsonLd(lang: Locale = 'pt-BR') {
   };
 }
 
-function truncateSeoText(text: string, maxLength: number): string {
-  const clean = text.trim().replace(/\s+/g, ' ');
-  if (clean.length <= maxLength) return clean;
-  const slice = clean.slice(0, Math.max(0, maxLength - 1));
-  const lastSpace = slice.lastIndexOf(' ');
-  const base = lastSpace > Math.floor(maxLength * 0.5) ? slice.slice(0, lastSpace) : slice;
-  return `${base.replace(/[.,;:!?-]+$/, '')}…`;
-}
-
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -299,113 +289,6 @@ export function renderHeadTags(pathname: string): string {
   const normalized = normalizePathname(pathname);
   const locale = getLocaleFromPath(normalized);
   const isEn = locale === 'en';
-  const blogPrefix = isEn ? '/en/blog/' : '/blog/';
-
-  if (normalized.startsWith(blogPrefix)) {
-    const slug = decodeURIComponent(normalized.slice(blogPrefix.length));
-    const post = getPostBySlug(slug, locale);
-    if (post) {
-      const canonicalUrl = `${SITE_URL}${blogPrefix}${encodeURIComponent(post.slug)}`;
-      const sibling = post.translationKey
-        ? POSTS.find(
-            (p) =>
-              p.translationKey === post.translationKey && (p.lang ?? 'pt-BR') !== locale,
-          )
-        : undefined;
-      const ptUrl =
-        locale === 'pt-BR'
-          ? canonicalUrl
-          : sibling
-            ? `${SITE_URL}/blog/${encodeURIComponent(sibling.slug)}`
-            : null;
-      const enUrl =
-        locale === 'en'
-          ? canonicalUrl
-          : sibling
-            ? `${SITE_URL}/en/blog/${encodeURIComponent(sibling.slug)}`
-            : null;
-
-      const rawSeoTitle = (post.seoTitle || post.seo_title || '').trim();
-      const titleSuffix = ` — ${ENTITY.shortName}`;
-      const fullTitle = `${post.title}${titleSuffix}`;
-      const title = rawSeoTitle
-        ? rawSeoTitle
-        : fullTitle.length <= 60
-          ? fullTitle
-          : `${truncateSeoText(post.title, 60 - titleSuffix.length)}${titleSuffix}`;
-      const rawSeoDescription = (post.seoDescription || post.seo_description || '').trim();
-      const description =
-        rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
-      const keywords = [
-        ...(post.tags || []),
-        'Wescley Júnior',
-        isEn ? 'tech blog' : 'blog técnico',
-        isEn ? 'software engineering' : 'engenharia de software',
-      ].join(', ');
-      const firstImage = post.sections.find((s) => s.image?.url)?.image?.url;
-      const ogImage = firstImage
-        ? firstImage.startsWith('http')
-          ? firstImage
-          : `${SITE_URL}${firstImage.startsWith('/') ? '' : '/'}${firstImage}`
-        : `${SITE_URL}/og-image.png`;
-      const ogImageAlt = `${post.title} — ${ENTITY.shortName}`;
-
-      const hreflangTags =
-        ptUrl && enUrl
-          ? [
-              `<link rel="alternate" hreflang="pt-BR" href="${escapeHtmlAttr(ptUrl)}" />`,
-              `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`,
-              `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(ptUrl)}" />`,
-            ]
-          : [];
-
-      const tags = [
-        `<title>${escapeHtmlAttr(title)}</title>`,
-        `<meta name="description" content="${escapeHtmlAttr(description)}" />`,
-        `<meta name="keywords" content="${escapeHtmlAttr(keywords)}" />`,
-        `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
-        `<meta name="robots" content="index, follow" />`,
-        `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
-        ...hreflangTags,
-        `<meta property="og:locale" content="${isEn ? 'en_US' : 'pt_BR'}" />`,
-        ...(sibling
-          ? [`<meta property="og:locale:alternate" content="${isEn ? 'pt_BR' : 'en_US'}" />`]
-          : []),
-        `<meta property="og:type" content="article" />`,
-        `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
-        `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
-        `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
-        `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
-        `<meta property="og:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`,
-        `<meta property="og:site_name" content="${escapeHtmlAttr(ENTITY.shortName)}" />`,
-        `<meta property="article:published_time" content="${escapeHtmlAttr(post.datePublished)}" />`,
-        `<meta property="article:modified_time" content="${escapeHtmlAttr(post.dateModified ?? post.datePublished)}" />`,
-        `<meta property="article:author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
-        ...(post.tags || []).map(
-          (tag) => `<meta property="article:tag" content="${escapeHtmlAttr(tag)}" />`,
-        ),
-        `<meta name="twitter:card" content="summary_large_image" />`,
-        `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
-        `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
-        `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`,
-        `<meta name="twitter:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`,
-      ];
-
-      const jsonLd = JSON.stringify(
-        buildBlogPostingJsonLd({
-          headline: post.title,
-          description,
-          url: canonicalUrl,
-          datePublished: post.datePublished,
-          dateModified: post.dateModified,
-          inLanguage: locale,
-        }),
-      ).replace(/<\//g, '<\\/');
-      tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
-
-      return tags.join('\n    ');
-    }
-  }
 
   const meta = getRouteSeo(pathname);
   const routePair = getStaticRoutePair(normalized);

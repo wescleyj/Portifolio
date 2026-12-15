@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
-import { BlogPost, fetchPosts, POSTS } from '../data/posts';
+import { BlogPost, fetchPosts } from '../data/posts';
 
 export function BlogPage() {
   const { pathname } = useLocation();
@@ -11,15 +11,13 @@ export function BlogPage() {
   const allLabel = isEn ? 'All' : 'Todos';
   const blogBase = isEn ? '/en/blog' : '/blog';
 
-  const [posts, setPosts] = useState<BlogPost[]>(() =>
-    POSTS.filter((p) => (p.lang ?? 'pt-BR') === locale),
-  );
+  const [posts, setPosts] = useState<BlogPost[]>([]);
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>(allLabel);
 
   useEffect(() => {
     setSelectedTag(allLabel);
-    setPosts(POSTS.filter((p) => (p.lang ?? 'pt-BR') === locale));
+    setPosts([]);
     let active = true;
     fetchPosts(locale).then((loaded) => {
       if (active) setPosts(loaded);

@@ -5,7 +5,7 @@ import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
 import { getLocaleFromPath, useAlternateUrl } from '../config/i18n';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
-import { BlogPost, fetchPostBySlug, getPostBySlug } from '../data/posts';
+import { BlogPost, fetchPostBySlug } from '../data/posts';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -15,9 +15,8 @@ export function BlogPostPage() {
   const blogBase = isEn ? '/en/blog' : '/blog';
   const { setAlternatePath } = useAlternateUrl();
 
-  const initialPost = slug ? getPostBySlug(slug, locale) : undefined;
-  const [post, setPost] = useState<BlogPost | undefined>(initialPost);
-  const [loading, setLoading] = useState<boolean>(!initialPost && Boolean(slug));
+  const [post, setPost] = useState<BlogPost | undefined>(undefined);
+  const [loading, setLoading] = useState<boolean>(Boolean(slug));
   const [progress, setProgress] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -30,9 +29,8 @@ export function BlogPostPage() {
     }
 
     let active = true;
-    const seed = getPostBySlug(slug, locale);
-    setPost(seed);
-    setLoading(!seed);
+    setPost(undefined);
+    setLoading(true);
 
     fetchPostBySlug(slug, locale).then((loaded) => {
       if (!active) return;

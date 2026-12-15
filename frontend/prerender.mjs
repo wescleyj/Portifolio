@@ -38,7 +38,6 @@ const routes = [
   '/projetos',
   '/blog',
   '/contato',
-  '/blog/arquitetura-seo-de-entidade-e-geo',
   '/en',
   '/en/about',
   '/en/projects',
