@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
 const CONTACTS_FILE = path.join(path.dirname(DATA_FILE), 'contacts.json');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'wescleyjnavarro@gmail.com';
+const FORMSUBMIT_ID = process.env.FORMSUBMIT_ID || '9a2a87ce4897424a2354206eb1eca498';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
 const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
@@ -193,7 +194,7 @@ function updateContactStatus(id, status, error) {
 
 /** Forward a contact entry to FormSubmit in the background with one retry. */
 async function forwardContactToFormSubmit(entry) {
-  const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(CONTACT_EMAIL)}`;
+  const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(FORMSUBMIT_ID || CONTACT_EMAIL)}`;
   const payload = JSON.stringify({
     name: entry.name,
     email: entry.email,
