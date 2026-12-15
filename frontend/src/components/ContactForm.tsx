@@ -123,7 +123,7 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
               ? 'Send message'
               : 'Enviar mensagem'}
         </button>
-        <a className="btn btn-secondary" href="mailto:wescleyjnavarro@gmail.com">
+        <a className="btn btn-secondary" href="mailto:contato@wescley.dev">
           {isEn ? 'Open in email client' : 'Abrir no cliente de e-mail'}
         </a>
       </div>
@@ -131,8 +131,8 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
       {status === 'success' && (
         <p className="form-status success" role="status">
           {isEn
-            ? 'Message sent successfully to wescleyjnavarro@gmail.com.'
-            : 'Mensagem enviada com sucesso para wescleyjnavarro@gmail.com.'}
+            ? 'Message sent successfully to contato@wescley.dev.'
+            : 'Mensagem enviada com sucesso para contato@wescley.dev.'}
         </p>
       )}
       {status === 'error' && (
@@ -140,12 +140,12 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
           {isEn ? (
             <>
               Could not send via the form right now. Use the button next to it to email{' '}
-              <strong>wescleyjnavarro@gmail.com</strong> directly.
+              <strong>contato@wescley.dev</strong> directly.
             </>
           ) : (
             <>
               Não foi possível enviar pelo formulário agora. Use o botão ao lado para enviar direto
-              para <strong>wescleyjnavarro@gmail.com</strong>.
+              para <strong>contato@wescley.dev</strong>.
             </>
           )}
         </p>

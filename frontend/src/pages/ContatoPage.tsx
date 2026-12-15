@@ -17,12 +17,12 @@ export function ContatoPage() {
           {isEn ? (
             <>
               Reach out directly using the form below (sent to{' '}
-              <strong>wescleyjnavarro@gmail.com</strong>) or through my official channels.
+              <strong>contato@wescley.dev</strong>) or through my official channels.
             </>
           ) : (
             <>
               Entre em contato diretamente comigo pelo formulário abaixo (envio para{' '}
-              <strong>wescleyjnavarro@gmail.com</strong>) ou pelos meus canais oficiais.
+              <strong>contato@wescley.dev</strong>) ou pelos meus canais oficiais.
             </>
           )}
         </p>
