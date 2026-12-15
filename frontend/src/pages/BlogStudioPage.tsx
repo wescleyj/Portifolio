@@ -651,7 +651,7 @@ export function BlogStudioPage() {
       });
       setBothValidated(false);
       setReviewOpen(true);
-      setStatusMsg('Tradução bloco a bloco concluída. Revise e dê check nas 2 versões para publicar.');
+      setStatusMsg('Tradução concluída (1 requisição ao Gemini). Revise e dê check nas 2 versões para publicar.');
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Erro ao traduzir artigo com Google AI Studio.',

@@ -648,12 +648,19 @@ async function translatePostWithGemini({ apiKey, model, post }) {
       generationConfig: {
         temperature: 0.2,
         responseMimeType: 'application/json',
+        // Tradução não precisa de "thinking": reduz tokens consumidos na cota gratuita.
+        ...(/flash/i.test(effectiveModel) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     }),
   });
 
   const apiData = await apiRes.json().catch(() => ({}));
   if (!apiRes.ok) {
+    if (apiRes.status === 429) {
+      throw new Error(
+        'Limite de requisições/tokens do Gemini atingido (HTTP 429). Aguarde cerca de 1 minuto ou troque de modelo/chave. Nenhuma nova tentativa automática foi feita para não gastar mais cota.',
+      );
+    }
     const msg = apiData?.error?.message || `Gemini API error HTTP ${apiRes.status}`;
     throw new Error(msg);
   }
