@@ -9,14 +9,18 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [honey, setHoney] = useState('');
   const [status, setStatus] = useState<SubmitStatus>('idle');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus('sending');
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     try {
-      const response = await fetch('https://formsubmit.co/ajax/wescleyjnavarro@gmail.com', {
+      const response = await fetch('/api/contact', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -25,9 +29,11 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
         body: JSON.stringify({
           name,
           email,
-          _subject: subject || `Contato via wescley.dev — ${name}`,
+          subject,
           message,
+          _honey: honey,
         }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -41,11 +47,23 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
       setMessage('');
     } catch {
       setStatus('error');
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   return (
     <form className="contact-form" onSubmit={handleSubmit}>
+      <input
+        type="text"
+        name="_honey"
+        value={honey}
+        onChange={(e) => setHoney(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ display: 'none' }}
+      />
       <div className="form-grid">
         <div className="form-field">
           <label htmlFor="contact-name">{isEn ? 'Name' : 'Nome'}</label>

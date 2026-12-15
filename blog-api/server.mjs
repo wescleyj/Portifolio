@@ -5,6 +5,8 @@ import path from 'node:path';
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
+const CONTACTS_FILE = path.join(path.dirname(DATA_FILE), 'contacts.json');
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'wescleyjnavarro@gmail.com';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
 const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
@@ -136,6 +138,106 @@ function writePosts(posts) {
   const tmpFile = `${DATA_FILE}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(posts, null, 2), 'utf-8');
   fs.renameSync(tmpFile, DATA_FILE);
+}
+
+const CONTACT_RATE_WINDOW_MS = 10 * 60 * 1000;
+const CONTACT_RATE_MAX = 5;
+const contactRateLimit = new Map();
+
+function getClientIp(req) {
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function isContactRateLimited(ip) {
+  const now = Date.now();
+  const recent = (contactRateLimit.get(ip) || []).filter((ts) => now - ts < CONTACT_RATE_WINDOW_MS);
+  if (recent.length >= CONTACT_RATE_MAX) {
+    contactRateLimit.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  contactRateLimit.set(ip, recent);
+  return false;
+}
+
+/** Read persisted contact submissions from disk. */
+function readContacts() {
+  try {
+    if (!fs.existsSync(CONTACTS_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf-8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Atomically persist contact submissions to disk. */
+function writeContacts(list) {
+  fs.mkdirSync(path.dirname(CONTACTS_FILE), { recursive: true });
+  const tmpFile = `${CONTACTS_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2), 'utf-8');
+  fs.renameSync(tmpFile, CONTACTS_FILE);
+}
+
+function updateContactStatus(id, status, error) {
+  const list = readContacts();
+  const idx = list.findIndex((item) => item.id === id);
+  if (idx === -1) return;
+  list[idx] = error ? { ...list[idx], status, error } : { ...list[idx], status };
+  writeContacts(list);
+}
+
+/** Forward a contact entry to FormSubmit in the background with one retry. */
+async function forwardContactToFormSubmit(entry) {
+  const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(CONTACT_EMAIL)}`;
+  const payload = JSON.stringify({
+    name: entry.name,
+    email: entry.email,
+    _subject: entry.subject,
+    message: entry.message,
+    _captcha: 'false',
+    _template: 'table',
+  });
+
+  const attemptSend = async () => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: SITE_URL,
+        Referer: `${SITE_URL}/contato`,
+      },
+      body: payload,
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
+    }
+  };
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await attemptSend();
+      updateContactStatus(entry.id, 'sent');
+      console.log(`[contact] id=${entry.id} status=sent attempt=${attempt}`);
+      return;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      if (attempt === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+    }
+  }
+
+  updateContactStatus(entry.id, 'failed', lastError);
+  console.error(`[contact] id=${entry.id} status=failed error=${lastError}`);
 }
 
 function isAuthorized(req) {
@@ -722,6 +824,61 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/contact') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON' });
+    }
+
+    if (typeof body?._honey === 'string' && body._honey.trim().length > 0) {
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (isContactRateLimited(getClientIp(req))) {
+      return sendJson(res, 429, { ok: false, error: 'Too many requests' });
+    }
+
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const email = typeof body?.email === 'string' ? body.email.trim() : '';
+    const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    if (!name || name.length > 120) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid name' });
+    }
+    if (!email || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid email' });
+    }
+    if (subject.length > 200) {
+      return sendJson(res, 400, { ok: false, error: 'Subject too long' });
+    }
+    if (!message || message.length > 5000) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid message' });
+    }
+
+    const entry = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      name,
+      email,
+      subject: subject || `Contato via wescley.dev — ${name}`,
+      message,
+      status: 'queued',
+    };
+
+    const existing = readContacts();
+    existing.push(entry);
+    writeContacts(existing.slice(-500));
+
+    forwardContactToFormSubmit(entry).catch((err) => {
+      console.error(`[contact] id=${entry.id} unexpected error:`, err);
+    });
+
+    return sendJson(res, 202, { ok: true, id: entry.id });
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/verify') {
