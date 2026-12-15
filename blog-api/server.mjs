@@ -184,61 +184,94 @@ function writeContacts(list) {
   fs.renameSync(tmpFile, CONTACTS_FILE);
 }
 
-function updateContactStatus(id, status, error) {
+function updateContactStatus(id, status, error, countAttempt = false) {
   const list = readContacts();
   const idx = list.findIndex((item) => item.id === id);
   if (idx === -1) return;
-  list[idx] = error ? { ...list[idx], status, error } : { ...list[idx], status };
+  const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
+  list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
   writeContacts(list);
 }
 
-/** Forward a contact entry to FormSubmit in the background with one retry. */
-async function forwardContactToFormSubmit(entry) {
-  const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(FORMSUBMIT_ID || CONTACT_EMAIL)}`;
-  const payload = JSON.stringify({
-    name: entry.name,
-    email: entry.email,
-    _subject: entry.subject,
-    message: entry.message,
-    _captcha: 'false',
-    _template: 'table',
+const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
+const CONTACT_FROM = process.env.CONTACT_FROM || 'Contato wescley.dev <onboarding@resend.dev>';
+const CONTACT_MAX_ATTEMPTS = 20;
+const CONTACT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const contactInFlight = new Set();
+
+async function sendViaResend(entry) {
+  const esc = (v) => escapeXml(v).replace(/\n/g, '<br>');
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: CONTACT_FROM,
+      to: [CONTACT_EMAIL],
+      reply_to: entry.email,
+      subject: entry.subject,
+      text: `Nome: ${entry.name}\nE-mail: ${entry.email}\n\n${entry.message}`,
+      html: `<p><b>Nome:</b> ${esc(entry.name)}<br><b>E-mail:</b> ${esc(entry.email)}</p><p>${esc(entry.message)}</p>`,
+    }),
+    signal: AbortSignal.timeout(30_000),
   });
-
-  const attemptSend = async () => {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Origin: SITE_URL,
-        Referer: `${SITE_URL}/contato`,
-      },
-      body: payload,
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
-    }
-  };
-
-  let lastError = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      await attemptSend();
-      updateContactStatus(entry.id, 'sent');
-      console.log(`[contact] id=${entry.id} status=sent attempt=${attempt}`);
-      return;
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-      if (attempt === 1) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-      }
-    }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Resend HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
   }
+}
 
-  updateContactStatus(entry.id, 'failed', lastError);
-  console.error(`[contact] id=${entry.id} status=failed error=${lastError}`);
+async function sendViaFormSubmit(entry) {
+  const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(FORMSUBMIT_ID || CONTACT_EMAIL)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: SITE_URL,
+      Referer: `${SITE_URL}/contato`,
+    },
+    body: JSON.stringify({
+      name: entry.name,
+      email: entry.email,
+      _subject: entry.subject,
+      message: entry.message,
+      _captcha: 'false',
+      _template: 'table',
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) throw new Error(`FormSubmit HTTP ${res.status}`);
+}
+
+/** Deliver one contact entry (Resend if configured, FormSubmit as fallback). Never throws. */
+async function forwardContactToFormSubmit(entry) {
+  if (contactInFlight.has(entry.id)) return;
+  contactInFlight.add(entry.id);
+  try {
+    if (RESEND_API_KEY) await sendViaResend(entry);
+    else await sendViaFormSubmit(entry);
+    updateContactStatus(entry.id, 'sent');
+    console.log(`[contact] id=${entry.id} status=sent`);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    updateContactStatus(entry.id, 'failed', msg, true);
+    console.error(`[contact] id=${entry.id} status=failed error=${msg}`);
+  } finally {
+    contactInFlight.delete(entry.id);
+  }
+}
+
+/** Retry anything not delivered yet; survives restarts because state lives in the data volume. */
+function retryPendingContacts() {
+  const now = Date.now();
+  const pending = readContacts().filter(
+    (c) =>
+      c.status !== 'sent' &&
+      (c.attempts || 0) < CONTACT_MAX_ATTEMPTS &&
+      now - Date.parse(c.createdAt) < CONTACT_MAX_AGE_MS,
+  );
+  (async () => {
+    for (const entry of pending) await forwardContactToFormSubmit(entry);
+  })();
 }
 
 function isAuthorized(req) {
@@ -1093,6 +1126,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 ensureDataFile();
+setTimeout(retryPendingContacts, 15_000);
+setInterval(retryPendingContacts, 5 * 60 * 1000);
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[blog-api] listening on :${PORT}`);
 });

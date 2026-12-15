@@ -6,6 +6,8 @@ services:
     environment:
       STUDIO_HASH: ${VITE_STUDIO_HASH:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      CONTACT_FROM: ${CONTACT_FROM:-Contato wescley.dev <onboarding@resend.dev>}
     volumes:
       - blog-data:/data
     networks:
