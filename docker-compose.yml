@@ -3,6 +3,8 @@ services:
     container_name: blog-api
     build: ./blog-api
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       STUDIO_HASH: ${VITE_STUDIO_HASH:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -20,10 +22,19 @@ services:
       args:
         VITE_STUDIO_HASH: ${VITE_STUDIO_HASH:-}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - blog-api
     networks:
       - caddy-network
+    labels:
+      caddy_0: wescley.dev
+      caddy_0.import: common_config
+      caddy_0.reverse_proxy: "{{upstreams 80}}"
+      caddy_1: www.wescley.dev
+      caddy_1.import: common_config
+      caddy_1.redir: "https://wescley.dev{uri} permanent"
 
 volumes:
   blog-data:
