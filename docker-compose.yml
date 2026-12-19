@@ -11,7 +11,7 @@ services:
     volumes:
       - blog-data:/data
     networks:
-      - vps2-network
+      - caddy-network
 
   portifolio:
     container_name: portifolio
@@ -23,11 +23,11 @@ services:
     depends_on:
       - blog-api
     networks:
-      - vps2-network
+      - caddy-network
 
 volumes:
   blog-data:
 
 networks:
-  vps2-network:
+  caddy-network:
     external: true

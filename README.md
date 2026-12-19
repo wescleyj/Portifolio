@@ -7,7 +7,7 @@ Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, 
 ```text
 .
 ├── .github/workflows/deploy.yml  # CI/CD (validação de build SSG + deploy via SSH)
-├── docker-compose.yml            # Container Nginx na rede externa vps2-network
+├── docker-compose.yml            # Container Nginx na rede externa caddy-network
 └── frontend/                     # Aplicação React + Vite + pré-renderização estática
     ├── public/
     │   ├── robots.txt
@@ -46,13 +46,12 @@ npm run preview
 
 Todo `push` na branch `main` executa:
 1. Job `build`: instala dependências e valida `npm run build` (client + SSR + `prerender.mjs`).
-2. Job `deploy`: conecta na VPS via SSH, atualiza `/opt/portifolio` com `origin/main` e reconstrói o container (`docker compose up -d --build --remove-orphans`).
+2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml@main`), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portifolio` com `origin/main` e reconstrói os containers.
+3. Job `indexnow`: aguarda `https://wescley.dev/en` responder HTTP 200 e submete as rotas ao IndexNow.
 
 ### Secrets necessários no GitHub (`Settings > Secrets and variables > Actions`)
 
 | Secret | Descrição |
 | :--- | :--- |
 | `VPS_HOST` | IP público ou hostname da VPS |
-| `VPS_USER` | Usuário SSH na VPS (ex.: `ubuntu`) |
-| `VPS_SSH_KEY` | Conteúdo da chave privada SSH dedicada (ex.: `~/.ssh/github_actions_portifolio`) |
-| `VPS_PORT` | *(Opcional)* Porta SSH, padrão `22` |
+| `VPS_SSH_KEY` | Conteúdo da chave privada SSH dedicada (ex.: `~/.ssh/github_deploy`) |
