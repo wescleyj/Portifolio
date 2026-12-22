@@ -20,7 +20,7 @@ services:
     volumes:
       - blog-data:/data
     networks:
-      - caddy-network
+      - default
 
   portifolio:
     container_name: portifolio
@@ -41,7 +41,8 @@ services:
     depends_on:
       - blog-api
     networks:
-      - caddy-network
+      - default
+      - caddy-portifolio
     labels:
       caddy_0: wescley.dev
       caddy_0.import: common_config
@@ -54,5 +55,6 @@ volumes:
   blog-data:
 
 networks:
-  caddy-network:
-    external: true
+  # Compartilhada com o Caddy, do vps-infra. Quem subir primeiro cria; a blog-api fica fora
+  caddy-portifolio:
+    name: caddy-portifolio
