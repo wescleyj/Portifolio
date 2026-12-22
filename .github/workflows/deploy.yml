@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Test blog API
-        run: node --test blog-api/
+        run: node --test blog-api/server.test.mjs
 
       - name: Build and prerender SSG
         working-directory: frontend
