@@ -12,15 +12,19 @@ export function BlogPage() {
   const blogBase = isEn ? '/en/blog' : '/blog';
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>(allLabel);
 
   useEffect(() => {
     setSelectedTag(allLabel);
     setPosts([]);
+    setLoading(true);
     let active = true;
     fetchPosts(locale).then((loaded) => {
-      if (active) setPosts(loaded);
+      if (!active) return;
+      setPosts(loaded);
+      setLoading(false);
     });
     return () => {
       active = false;
@@ -50,11 +54,6 @@ export function BlogPage() {
   return (
     <article className="page-blog">
       <header className="page-header">
-        <p className="eyebrow">
-          {isEn
-            ? 'Topical Authority & Technical Publications'
-            : 'Autoridade Temática & Publicações Técnicas'}
-        </p>
         <h1>{isEn ? `Tech Blog — ${ENTITY.shortName}` : `Blog Técnico — ${ENTITY.shortName}`}</h1>
         <p className="lead">
           {isEn ? (
@@ -108,7 +107,11 @@ export function BlogPage() {
       </section>
 
       <section className="blog-list" aria-label={isEn ? 'Published articles' : 'Artigos publicados'}>
-        {filteredPosts.length === 0 ? (
+        {loading ? (
+          <p className="post-meta" role="status">
+            {isEn ? 'Loading articles...' : 'Carregando artigos...'}
+          </p>
+        ) : filteredPosts.length === 0 ? (
           <div className="post-card">
             <p>
               {isEn

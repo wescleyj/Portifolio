@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AlternateUrlProvider } from './config/i18n';
@@ -6,8 +7,12 @@ import { SobrePage } from './pages/SobrePage';
 import { ProjetosPage } from './pages/ProjetosPage';
 import { BlogPage } from './pages/BlogPage';
 import { BlogPostPage } from './pages/BlogPostPage';
-import { BlogStudioPage } from './pages/BlogStudioPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { ContatoPage } from './pages/ContatoPage';
+
+const BlogStudioPage = lazy(() =>
+  import('./pages/BlogStudioPage').then((m) => ({ default: m.BlogStudioPage })),
+);
 
 export function App() {
   return (
@@ -26,8 +31,13 @@ export function App() {
           <Route path="/en/blog" element={<BlogPage />} />
           <Route path="/en/blog/:slug" element={<BlogPostPage />} />
           <Route path="/en/contact" element={<ContatoPage />} />
-          <Route path="/_studio-wj9x4k2m" element={<BlogStudioPage />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="/_studio-wj9x4k2m" element={
+              <Suspense fallback={null}>
+                <BlogStudioPage />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>
     </AlternateUrlProvider>

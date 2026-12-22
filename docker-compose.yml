@@ -1,6 +1,8 @@
 services:
   blog-api:
     container_name: blog-api
+    cap_drop:
+      - ALL
     build: ./blog-api
     mem_limit: 256m
     restart: unless-stopped
@@ -24,10 +26,7 @@ services:
 
   portifolio:
     container_name: portifolio
-    build:
-      context: ./frontend
-      args:
-        VITE_STUDIO_HASH: ${VITE_STUDIO_HASH:-}
+    build: ./frontend
     mem_limit: 128m
     restart: unless-stopped
     healthcheck:

@@ -10,7 +10,6 @@ export function SobrePage() {
     return (
       <article className="page-sobre">
         <header className="page-header">
-          <p className="eyebrow">Biography &amp; Technical Identity</p>
           <h1>About {ENTITY.name}</h1>
         </header>
 
@@ -124,7 +123,6 @@ export function SobrePage() {
   return (
     <article className="page-sobre">
       <header className="page-header">
-        <p className="eyebrow">Perfil Biográfico &amp; Identidade Técnica</p>
         <h1>Sobre {ENTITY.name}</h1>
       </header>
 

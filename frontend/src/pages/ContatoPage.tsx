@@ -11,7 +11,6 @@ export function ContatoPage() {
   return (
     <article className="page-contato">
       <header className="page-header">
-        <p className="eyebrow">{isEn ? 'Direct Contact' : 'Contato Direto'}</p>
         <h1>{isEn ? 'Contact' : 'Contato'}</h1>
         <p className="lead">
           {isEn ? (

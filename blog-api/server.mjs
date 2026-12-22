@@ -96,27 +96,36 @@ function writePosts(posts) {
   fs.renameSync(tmpFile, DATA_FILE);
 }
 
-const CONTACT_RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
 const CONTACT_RATE_MAX = 5;
-const contactRateLimit = new Map();
+const AUTH_FAIL_MAX = 10;
+const contactHits = new Map();
+const authFailures = new Map();
 
+/** nginx resolves the real visitor address (CF-Connecting-IP) into X-Real-IP. */
 function getClientIp(req) {
   const realIp = req.headers['x-real-ip'];
   if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
   return req.socket?.remoteAddress || 'unknown';
 }
 
-function isContactRateLimited(ip) {
+function recentHits(map, ip) {
   const now = Date.now();
-  const recent = (contactRateLimit.get(ip) || []).filter((ts) => now - ts < CONTACT_RATE_WINDOW_MS);
-  if (recent.length >= CONTACT_RATE_MAX) {
-    contactRateLimit.set(ip, recent);
-    return true;
-  }
-  recent.push(now);
-  contactRateLimit.set(ip, recent);
+  const recent = (map.get(ip) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (recent.length) map.set(ip, recent);
+  else map.delete(ip);
+  return recent;
+}
+
+function addHit(map, ip) {
+  // Bounded memory: drop everything if someone rotates through huge numbers of addresses.
+  if (map.size > 10_000) map.clear();
+  map.set(ip, [...recentHits(map, ip), Date.now()]);
+}
+
+function isContactRateLimited(ip) {
+  if (recentHits(contactHits, ip).length >= CONTACT_RATE_MAX) return true;
+  addHit(contactHits, ip);
   return false;
 }
 
@@ -232,9 +241,23 @@ function retryPendingContacts() {
 function isAuthorized(req) {
   if (!STUDIO_HASH) return false;
   const header = req.headers['x-studio-hash'];
-  const provided = (Array.isArray(header) ? header[0] : header || '').trim().toLowerCase();
-  if (!provided || provided.length !== STUDIO_HASH.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(STUDIO_HASH));
+  const provided = Buffer.from((Array.isArray(header) ? header[0] : header || '').trim().toLowerCase());
+  const expected = Buffer.from(STUDIO_HASH);
+  // Compare byte lengths: timingSafeEqual throws when they differ.
+  return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+}
+
+/** Authorizes a studio request; answers 401/429 itself and returns false when refused. */
+function requireStudio(req, res) {
+  const ip = getClientIp(req);
+  if (recentHits(authFailures, ip).length >= AUTH_FAIL_MAX) {
+    sendJson(res, 429, { ok: false, error: 'Too many requests' });
+    return false;
+  }
+  if (isAuthorized(req)) return true;
+  addHit(authFailures, ip);
+  sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+  return false;
 }
 
 function sendJson(res, status, data) {
@@ -246,12 +269,12 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 8 * 1024 * 1024) {
+      if (raw.length > limit) {
         reject(new Error('Payload too large'));
         req.destroy();
       }
@@ -726,7 +749,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
   };
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
 
@@ -825,8 +848,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/contact') {
     let body;
     try {
-      body = await readJsonBody(req);
+      body = await readJsonBody(req, 32 * 1024);
     } catch (err) {
+      if (req.destroyed) return res.destroy();
       return sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON' });
     }
 
@@ -878,9 +902,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/verify') {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     return sendJson(res, 200, { ok: true });
   }
 
@@ -902,9 +924,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/uploads') {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
       const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
@@ -957,9 +977,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/translate') {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
       const translated = await translatePostWithGemini({
@@ -976,9 +994,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/posts/pair') {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
       const pt = body?.pt;
@@ -1024,9 +1040,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/posts') {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     try {
       const post = await readJsonBody(req);
       if (!post || typeof post.slug !== 'string' || !post.slug.trim() || typeof post.title !== 'string') {
@@ -1055,9 +1069,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'DELETE' && pathname.startsWith('/api/posts/')) {
-    if (!isAuthorized(req)) {
-      return sendJson(res, 401, { error: 'Unauthorized' });
-    }
+    if (!requireStudio(req, res)) return;
     const slug = decodeURIComponent(pathname.slice('/api/posts/'.length));
     const langParam = reqUrl.searchParams.get('lang');
     const posts = readPosts();
@@ -1085,6 +1097,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   return sendJson(res, 404, { error: 'Not found' });
+}
+
+// Nothing a visitor sends may take the process down.
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    const badRequest = err instanceof URIError || err?.code === 'ERR_INVALID_URL';
+    if (!badRequest) console.error('[blog-api] unhandled request error:', err);
+    if (res.headersSent) return res.destroy();
+    sendJson(res, badRequest ? 400 : 500, { error: badRequest ? 'Bad request' : 'Internal Server Error' });
+  });
 });
 
 ensureDataFile();

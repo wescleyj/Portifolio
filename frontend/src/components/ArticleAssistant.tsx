@@ -423,6 +423,12 @@ export function ArticleAssistant({
         </button>
       </form>
 
+      <p className="assistant-note">
+        {isEn
+          ? 'Summaries and answers send this article and your question to Pollinations, an external AI service.'
+          : 'O resumo e as perguntas enviam este artigo e a sua pergunta ao Pollinations, um serviço externo de IA.'}
+      </p>
+
       {aiOutput && (
         <div className="assistant-output" aria-live="polite">
           <div className="studio-block-header">

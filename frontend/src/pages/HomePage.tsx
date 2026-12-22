@@ -1,6 +1,47 @@
 import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
+import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
+
+// The portfolio itself is skipped: the visitor is already looking at it.
+function FeaturedProjects({ isEn }: { isEn: boolean }) {
+  const featured = (isEn ? PROJECTS_EN : PROJECTS_PT).slice(1, 4);
+  return (
+    <section className="featured" aria-labelledby="featured-heading">
+      <h2 id="featured-heading">{isEn ? 'Selected work' : 'Trabalhos em destaque'}</h2>
+      <ul className="featured-list">
+        {featured.map((project) => (
+          <li key={project.title}>
+            <h3>
+              <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                {project.title}
+              </a>
+            </h3>
+            <p>{project.summary}</p>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <Link to={isEn ? '/en/projects' : '/projetos'}>
+          {isEn ? 'See all projects and case studies' : 'Ver todos os projetos e estudos de caso'}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+function HeroProfiles() {
+  return (
+    <span className="hero-profiles">
+      <a href={ENTITY.socialProfiles.github} target="_blank" rel="noopener noreferrer me">
+        GitHub
+      </a>
+      <a href={ENTITY.socialProfiles.linkedin} target="_blank" rel="noopener noreferrer me">
+        LinkedIn
+      </a>
+    </span>
+  );
+}
 
 export function HomePage() {
   const { pathname } = useLocation();
@@ -10,7 +51,6 @@ export function HomePage() {
     return (
       <article className="page-home">
         <section className="hero">
-          <p className="eyebrow">wescley.dev</p>
           <h1>Wescley Júnior — Software Developer &amp; Computer Engineering</h1>
           <p className="lead">
             I am <strong>{ENTITY.name}</strong>, a{' '}
@@ -25,6 +65,7 @@ export function HomePage() {
             <Link to="/en/about" className="btn btn-secondary">
               Full biography
             </Link>
+             <HeroProfiles />
           </div>
         </section>
 
@@ -56,27 +97,7 @@ export function HomePage() {
           </div>
         </section>
 
-        <section className="hub-section" aria-labelledby="hub-heading">
-          <h2 id="hub-heading">Explore</h2>
-          <ul className="hub-list">
-            <li>
-              <Link to="/en/about">About me</Link>
-              <span> — Academic background at UFCIMG (formerly CEFET-MG), EloGroup, and Commit Jr.</span>
-            </li>
-            <li>
-              <Link to="/en/projects">Projects</Link>
-              <span> — Technical case studies, architecture, and GitHub repositories.</span>
-            </li>
-            <li>
-              <Link to="/en/blog">Tech Blog</Link>
-              <span> — Original articles on Computer Engineering and software architecture.</span>
-            </li>
-            <li>
-              <Link to="/en/contact">Contact</Link>
-              <span> — Send a direct message or reach out through official profiles.</span>
-            </li>
-          </ul>
-        </section>
+        <FeaturedProjects isEn={true} />
       </article>
     );
   }
@@ -84,7 +105,6 @@ export function HomePage() {
   return (
     <article className="page-home">
       <section className="hero">
-        <p className="eyebrow">wescley.dev</p>
         <h1>Wescley Júnior — Desenvolvedor de Software &amp; Engenharia de Computação</h1>
         <p className="lead">
           Sou <strong>{ENTITY.name}</strong>, estudante de{' '}
@@ -99,6 +119,7 @@ export function HomePage() {
           <Link to="/sobre" className="btn btn-secondary">
             Biografia completa
           </Link>
+           <HeroProfiles />
         </div>
       </section>
 
@@ -129,27 +150,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="hub-section" aria-labelledby="hub-heading">
-        <h2 id="hub-heading">Explorar</h2>
-        <ul className="hub-list">
-          <li>
-            <Link to="/sobre">Sobre mim</Link>
-            <span> — Formação na UFCIMG (antigo CEFET-MG), EloGroup e Commit Jr.</span>
-          </li>
-          <li>
-            <Link to="/projetos">Projetos</Link>
-            <span> — Estudos de caso técnicos, arquitetura e repositórios no GitHub.</span>
-          </li>
-          <li>
-            <Link to="/blog">Blog Técnico</Link>
-            <span> — Artigos autorais sobre Engenharia de Computação e software.</span>
-          </li>
-          <li>
-            <Link to="/contato">Contato</Link>
-            <span> — Envie uma mensagem direta ou acesse minhas redes oficiais.</span>
-          </li>
-        </ul>
-      </section>
+      <FeaturedProjects isEn={false} />
     </article>
   );
 }

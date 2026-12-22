@@ -45,22 +45,9 @@ export function CookieBanner({
         <div className="cookie-copy">
           <strong>{isEn ? 'Cookies & Preferences' : 'Cookies e Preferências (LGPD)'}</strong>
           <p>
-            {isEn ? (
-              <>
-                This site does not use advertising trackers. Optional storage only saves your
-                appearance and accessibility preferences (font size, dark mode, high contrast)
-                across visits. Choosing <strong>Essential only</strong> avoids saving these
-                preferences and clears previously stored data.
-              </>
-            ) : (
-              <>
-                Este site não usa rastreadores de publicidade. O armazenamento opcional salva apenas
-                suas preferências de aparência e acessibilidade (tamanho da fonte, modo escuro e
-                alto contraste) entre visitas. Escolhendo <strong>Apenas essenciais</strong>,
-                essas preferências não são gravadas e quaisquer dados salvos anteriormente são
-                apagados.
-              </>
-            )}
+            {isEn
+              ? 'No ad trackers. “Accept all” also remembers your font size, theme and contrast; “Essential only” saves none of them.'
+              : 'Sem rastreadores de publicidade. “Aceitar todos” também guarda fonte, tema e contraste; “Apenas essenciais” não guarda nada disso.'}
           </p>
         </div>
         <div className="cookie-actions">

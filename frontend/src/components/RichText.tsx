@@ -1,14 +1,11 @@
 import { Fragment, ReactNode, useEffect, useState } from 'react';
 
-declare global {
-  interface Window {
-    katex?: {
-      renderToString: (
-        tex: string,
-        options?: { displayMode?: boolean; throwOnError?: boolean },
-      ) => string;
-    };
-  }
+let katex: typeof import('katex').default | undefined;
+
+async function loadKatex() {
+  if (katex) return;
+  const [module] = await Promise.all([import('katex'), import('katex/dist/katex.min.css')]);
+  katex = module.default;
 }
 
 function renderInlineTokens(text: string, katexReady: boolean): ReactNode[] {
@@ -29,8 +26,8 @@ function renderInlineTokens(text: string, katexReady: boolean): ReactNode[] {
 
     if (token.startsWith('$$') && token.endsWith('$$')) {
       const expr = token.slice(2, -2).trim();
-      if (katexReady && typeof window !== 'undefined' && window.katex) {
-        const html = window.katex.renderToString(expr, {
+      if (katexReady && katex) {
+        const html = katex.renderToString(expr, {
           displayMode: true,
           throwOnError: false,
         });
@@ -50,8 +47,8 @@ function renderInlineTokens(text: string, katexReady: boolean): ReactNode[] {
       }
     } else if (token.startsWith('$') && token.endsWith('$')) {
       const expr = token.slice(1, -1).trim();
-      if (katexReady && typeof window !== 'undefined' && window.katex) {
-        const html = window.katex.renderToString(expr, {
+      if (katexReady && katex) {
+        const html = katex.renderToString(expr, {
           displayMode: false,
           throwOnError: false,
         });
@@ -105,25 +102,19 @@ function renderInlineTokens(text: string, katexReady: boolean): ReactNode[] {
 
 export function RichText({ text }: { text: string }) {
   const [katexReady, setKatexReady] = useState(false);
+  const hasMath = text.includes('$');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.katex) {
-      setKatexReady(true);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      if (window.katex) {
-        setKatexReady(true);
-        window.clearInterval(timer);
-      }
-    }, 150);
-    const timeout = window.setTimeout(() => window.clearInterval(timer), 6000);
+    if (!hasMath) return;
+    let active = true;
+    // KaTeX is only downloaded for articles that actually contain math.
+    loadKatex().then(() => {
+      if (active) setKatexReady(true);
+    });
     return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(timeout);
+      active = false;
     };
-  }, []);
+  }, [hasMath]);
 
   const trimmed = text.trim();
   const lines = trimmed.split('\n').map((l) => l.trim()).filter(Boolean);

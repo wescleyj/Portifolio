@@ -15,6 +15,7 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
   const [fontScale, setFontScale] = useState<number>(100);
   const [highContrast, setHighContrast] = useState<boolean>(false);
   const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -24,15 +25,14 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
       if (FONT_STEPS.includes(savedFont as (typeof FONT_STEPS)[number])) {
         setFontScale(savedFont);
       }
-      const savedContrast = localStorage.getItem(A11Y_CONTRAST_KEY) === 'true';
-      const savedTheme = localStorage.getItem(A11Y_THEME_KEY) === 'dark';
-      setHighContrast(savedContrast);
-      setDarkMode(!savedContrast && savedTheme);
     }
+    setHighContrast(document.documentElement.dataset.highContrast === 'true');
+    setDarkMode(document.documentElement.dataset.theme === 'dark');
+    setReady(true);
   }, []);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (!ready) return;
     document.documentElement.style.fontSize = `${fontScale}%`;
 
     if (highContrast) {
@@ -52,7 +52,7 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
       localStorage.setItem(A11Y_CONTRAST_KEY, String(highContrast));
       localStorage.setItem(A11Y_THEME_KEY, darkMode ? 'dark' : 'light');
     }
-  }, [fontScale, highContrast, darkMode]);
+  }, [ready, fontScale, highContrast, darkMode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

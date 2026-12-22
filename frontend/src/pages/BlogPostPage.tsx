@@ -209,7 +209,7 @@ export function BlogPostPage() {
             {section.paragraphs.map((paragraph, pIndex) => (
               <RichText key={pIndex} text={paragraph} />
             ))}
-            {section.code && <CodeBlock code={section.code} />}
+            {section.code && <CodeBlock code={section.code} locale={locale} />}
             {section.image && (
               <figure className="article-figure">
                 <img src={section.image.url} alt={section.image.alt} loading="lazy" />
