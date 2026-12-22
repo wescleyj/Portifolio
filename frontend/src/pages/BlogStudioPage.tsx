@@ -10,10 +10,9 @@ import {
   publishPostPair,
   translatePostApi,
   uploadImageApi,
-  verifyStudioHash,
+  checkStudioAccess,
 } from '../data/posts';
 
-const SESSION_HASH_KEY = 'wj_studio_hash';
 const GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
 const DEFAULT_GEMINI_MODELS = [
@@ -40,14 +39,6 @@ interface EnglishDraft {
   seoDescription: string;
   tagsInput: string;
   blocks: EditorBlock[];
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const data = new TextEncoder().encode(input);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 }
 
 function slugify(text: string): string {
@@ -267,9 +258,7 @@ function blocksToRawText(
 }
 
 export function BlogStudioPage() {
-  const [studioHash, setStudioHash] = useState<string>('');
-  const [credential, setCredential] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -302,8 +291,6 @@ export function BlogStudioPage() {
   const [exportAbsoluteUrls, setExportAbsoluteUrls] = useState(false);
   const [copiedExport, setCopiedExport] = useState(false);
 
-  const authenticated = Boolean(studioHash);
-
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
@@ -311,17 +298,10 @@ export function BlogStudioPage() {
     if (savedKey) setGeminiApiKey(savedKey);
     if (savedModel) setGeminiModel(savedModel);
 
-    const savedHash = sessionStorage.getItem(SESSION_HASH_KEY);
-    if (savedHash) {
-      verifyStudioHash(savedHash).then((ok) => {
-        if (ok) {
-          setStudioHash(savedHash);
-          fetchPosts(undefined, true).then(setPosts);
-        } else {
-          sessionStorage.removeItem(SESSION_HASH_KEY);
-        }
-      });
-    }
+    checkStudioAccess().then((ok) => {
+      setAccess(ok ? 'ok' : 'denied');
+      if (ok) fetchPosts(undefined, true).then(setPosts);
+    });
   }, []);
 
   useEffect(() => {
@@ -343,21 +323,6 @@ export function BlogStudioPage() {
       }
     };
   }, []);
-
-  async function handleLogin(e: FormEvent) {
-    e.preventDefault();
-    setAuthError('');
-    const inputHash = await sha256Hex(credential);
-    const ok = await verifyStudioHash(inputHash);
-    if (ok) {
-      sessionStorage.setItem(SESSION_HASH_KEY, inputHash);
-      setStudioHash(inputHash);
-      setCredential('');
-      fetchPosts(undefined, true).then(setPosts);
-    } else {
-      setAuthError('Credencial inválida ou STUDIO_HASH não configurado na VPS.');
-    }
-  }
 
   function handleSaveAiConfig(nextKey: string, nextModel: string) {
     setGeminiApiKey(nextKey);
@@ -436,7 +401,7 @@ export function BlogStudioPage() {
 
   async function handleDeletePost(slug: string) {
     try {
-      await deletePostApi(slug, studioHash);
+      await deletePostApi(slug);
       const updated = await fetchPosts(undefined, true);
       setPosts(updated);
       if (editingSlug === slug) {
@@ -478,7 +443,7 @@ export function BlogStudioPage() {
     setUploadingId(blockId);
     setStatusMsg(null);
     try {
-      const url = await uploadImageApi(file, studioHash);
+      const url = await uploadImageApi(file);
       updateBlock(blockId, {
         value: url,
         alt: currentAlt || file.name.replace(/\.[^.]+$/, ''),
@@ -638,7 +603,6 @@ export function BlogStudioPage() {
             blocks,
           },
         },
-        studioHash,
       );
       setEnDraft({
         slug: translated.slug,
@@ -732,7 +696,7 @@ export function BlogStudioPage() {
         sections: enSections,
       };
 
-      await publishPostPair(ptPost, enPost, studioHash);
+      await publishPostPair(ptPost, enPost);
       const updated = await fetchPosts(undefined, true);
       setPosts(updated);
       setEditingSlug(ptPost.slug);
@@ -750,33 +714,22 @@ export function BlogStudioPage() {
     }
   }
 
-  if (!authenticated) {
+  if (access !== 'ok') {
     return (
       <article className="studio-auth">
         <header className="page-header">
-          <p className="eyebrow">Acesso Restrito</p>
           <h1>Studio de Publicação</h1>
-          <p className="lead">Insira sua credencial para gerenciar os artigos do blog.</p>
+          <p className="lead" role="status">
+            {access === 'checking'
+              ? 'Verificando seu acesso...'
+              : 'Sua conta do authentik não tem permissão para publicar.'}
+          </p>
+          {access === 'denied' && (
+            <a className="btn btn-secondary" href="/outpost.goauthentik.io/sign_out">
+              Entrar com outra conta
+            </a>
+          )}
         </header>
-        <form className="contact-form" onSubmit={handleLogin}>
-          <div className="form-field">
-            <label htmlFor="studio-cred">Credencial</label>
-            <input
-              id="studio-cred"
-              type="password"
-              required
-              value={credential}
-              onChange={(e) => setCredential(e.target.value)}
-              placeholder="••••••••••••"
-            />
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="btn btn-primary">
-              Entrar
-            </button>
-          </div>
-          {authError && <p className="form-status error">{authError}</p>}
-        </form>
       </article>
     );
   }

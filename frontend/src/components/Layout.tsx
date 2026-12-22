@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   getAlternateStaticPath,
@@ -28,10 +28,21 @@ export function Layout({ children }: LayoutProps) {
   const enSwitchHref = isEn ? staticPair?.en ?? pathname : resolvedAlternate;
 
   useEffect(() => {
-    const meta = getRouteSeo(pathname);
-    document.title = meta.title;
+    // Article pages set their own title; getRouteSeo would replace it with the home one.
+    if (pathname.startsWith('/_studio')) document.title = 'Studio de Publicação';
+    else if (!/^(\/en)?\/blog\/./.test(pathname)) document.title = getRouteSeo(pathname).title;
     document.documentElement.lang = locale;
   }, [pathname, locale]);
+
+  // Client-side navigation keeps the scroll position: go to the top of the new page
+  // and move focus there for keyboard and screen reader users.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    window.scrollTo(0, 0);
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [pathname]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

@@ -15,7 +15,10 @@ const app = (
   </StrictMode>
 );
 
-const isSsrFallback = Boolean(container.firstElementChild?.hasAttribute('data-ssr-fallback'));
+// Pages rendered by blog-api carry simplified markup: replace it instead of hydrating.
+const isSsrFallback = Boolean(
+  container.querySelector('[data-ssr-fallback]') || document.getElementById('initial-data'),
+);
 
 if (container.hasChildNodes() && !isSsrFallback) {
   hydrateRoot(container, app);

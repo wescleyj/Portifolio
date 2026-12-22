@@ -3,9 +3,9 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArticleAssistant } from '../components/ArticleAssistant';
 import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
-import { getLocaleFromPath, useAlternateUrl } from '../config/i18n';
+import { formatDate, getLocaleFromPath, useAlternateUrl } from '../config/i18n';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
-import { BlogPost, fetchPostBySlug } from '../data/posts';
+import { BlogPost, fetchPostBySlug, readInitialData } from '../data/posts';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -15,8 +15,14 @@ export function BlogPostPage() {
   const blogBase = isEn ? '/en/blog' : '/blog';
   const { setAlternatePath } = useAlternateUrl();
 
-  const [post, setPost] = useState<BlogPost | undefined>(undefined);
-  const [loading, setLoading] = useState<boolean>(Boolean(slug));
+  const [initial] = useState(() => {
+    const data = readInitialData();
+    return data?.lang === locale ? data.post : undefined;
+  });
+  const [post, setPost] = useState<BlogPost | undefined>(
+    initial?.slug === slug ? initial : undefined,
+  );
+  const [loading, setLoading] = useState<boolean>(Boolean(slug) && initial?.slug !== slug);
   const [progress, setProgress] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -29,8 +35,10 @@ export function BlogPostPage() {
     }
 
     let active = true;
-    setPost(undefined);
-    setLoading(true);
+    if (initial?.slug !== slug) {
+      setPost(undefined);
+      setLoading(true);
+    }
 
     fetchPostBySlug(slug, locale).then((loaded) => {
       if (!active) return;
@@ -42,7 +50,11 @@ export function BlogPostPage() {
       active = false;
       setAlternatePath(null);
     };
-  }, [slug, locale, setAlternatePath]);
+  }, [slug, locale, setAlternatePath, initial]);
+
+  useEffect(() => {
+    if (post) document.title = post.seoTitle || `${post.title} — ${ENTITY.shortName}`;
+  }, [post]);
 
   useEffect(() => {
     if (!post) {
@@ -164,7 +176,7 @@ export function BlogPostPage() {
         <div className="post-meta">
           <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
           <span>·</span>
-          <time dateTime={post.datePublished}>{post.datePublished}</time>
+          <time dateTime={post.datePublished}>{formatDate(post.datePublished, locale)}</time>
           <span>·</span>
           <span>{post.readTime}</span>
         </div>

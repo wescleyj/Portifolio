@@ -9,7 +9,12 @@ const CONTACTS_FILE = path.join(path.dirname(DATA_FILE), 'contacts.json');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'wescleyjnavarro@gmail.com';
 const FORMSUBMIT_ID = process.env.FORMSUBMIT_ID || '9a2a87ce4897424a2354206eb1eca498';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
-const STUDIO_HASH = (process.env.STUDIO_HASH || '').trim().toLowerCase();
+// authentik usernames allowed to publish. Caddy sets the header after forward auth
+// and strips whatever the visitor sends.
+const STUDIO_USERS = (process.env.STUDIO_USERS || '')
+  .split(',')
+  .map((u) => u.trim())
+  .filter(Boolean);
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a583';
 const SITE_URL = 'https://wescley.dev';
@@ -33,12 +38,10 @@ function findSiblingPost(posts, post) {
     (p) => p.translationKey === post.translationKey && normalizeLang(p) !== lang,
   );
 }
-const FRONTEND_TEMPLATE_URL =
-  process.env.FRONTEND_TEMPLATE_URL || 'http://portifolio/blog-template.html';
-const TEMPLATE_FILE = process.env.TEMPLATE_FILE || '';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://portifolio';
 const TEMPLATE_CACHE_TTL_MS = 60_000;
 
-let cachedTemplate = null;
+const pageCache = new Map();
 
 function notifyIndexNow(urlList) {
   if (!INDEXNOW_KEY || !Array.isArray(urlList) || urlList.length === 0) return;
@@ -98,9 +101,7 @@ function writePosts(posts) {
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const CONTACT_RATE_MAX = 5;
-const AUTH_FAIL_MAX = 10;
 const contactHits = new Map();
-const authFailures = new Map();
 
 /** nginx resolves the real visitor address (CF-Connecting-IP) into X-Real-IP. */
 function getClientIp(req) {
@@ -238,26 +239,21 @@ function retryPendingContacts() {
   })();
 }
 
-function isAuthorized(req) {
-  if (!STUDIO_HASH) return false;
-  const header = req.headers['x-studio-hash'];
-  const provided = Buffer.from((Array.isArray(header) ? header[0] : header || '').trim().toLowerCase());
-  const expected = Buffer.from(STUDIO_HASH);
-  // Compare byte lengths: timingSafeEqual throws when they differ.
-  return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
-}
-
-/** Authorizes a studio request; answers 401/429 itself and returns false when refused. */
+/** Answers 401/403 itself and returns false when the request may not use the studio. */
 function requireStudio(req, res) {
-  const ip = getClientIp(req);
-  if (recentHits(authFailures, ip).length >= AUTH_FAIL_MAX) {
-    sendJson(res, 429, { ok: false, error: 'Too many requests' });
+  const user = req.headers['x-authentik-username'];
+  if (typeof user !== 'string' || !STUDIO_USERS.includes(user)) {
+    sendJson(res, 401, { error: 'Unauthorized' });
     return false;
   }
-  if (isAuthorized(req)) return true;
-  addHit(authFailures, ip);
-  sendJson(res, 401, { ok: false, error: 'Unauthorized' });
-  return false;
+  // The session is a cookie, so writes need proof they came from the studio itself:
+  // another origin cannot add this header without a CORS preflight, which we never allow.
+  const site = req.headers['sec-fetch-site'];
+  if (req.method !== 'GET' && (req.headers['x-studio'] !== '1' || (site && site !== 'same-origin'))) {
+    sendJson(res, 403, { error: 'Forbidden' });
+    return false;
+  }
+  return true;
 }
 
 function sendJson(res, status, data) {
@@ -307,31 +303,61 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-async function getHtmlTemplate() {
-  if (TEMPLATE_FILE && fs.existsSync(TEMPLATE_FILE)) {
-    return fs.readFileSync(TEMPLATE_FILE, 'utf-8');
-  }
-
+/** Static pages built by the frontend, used as shells for server rendering. */
+async function getFrontendPage(pagePath) {
   const now = Date.now();
-  if (cachedTemplate && now - cachedTemplate.fetchedAt < TEMPLATE_CACHE_TTL_MS) {
-    return cachedTemplate.html;
-  }
-
+  const cached = pageCache.get(pagePath);
+  if (cached && now - cached.fetchedAt < TEMPLATE_CACHE_TTL_MS) return cached.html;
   try {
-    const res = await fetch(FRONTEND_TEMPLATE_URL);
-    if (!res.ok) {
-      throw new Error(`Failed to fetch blog template: HTTP ${res.status}`);
-    }
+    const res = await fetch(`${FRONTEND_URL}${pagePath}`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`Failed to fetch ${pagePath}: HTTP ${res.status}`);
     const html = await res.text();
-    cachedTemplate = { html, fetchedAt: now };
+    pageCache.set(pagePath, { html, fetchedAt: now });
     return html;
   } catch (err) {
-    if (cachedTemplate) {
-      console.warn('[blog-api] reusing stale blog template after fetch error:', err);
-      return cachedTemplate.html;
+    if (cached) {
+      console.warn(`[blog-api] reusing stale ${pagePath} after fetch error:`, err);
+      return cached.html;
     }
     throw err;
   }
+}
+
+/** The inside of #root: site header, page and footer. */
+function rootContent(html) {
+  const start = html.indexOf('<div id="root">') + '<div id="root">'.length;
+  const end = html.lastIndexOf('</div>', html.lastIndexOf('</body>'));
+  return html.slice(start, end);
+}
+
+/** JSON the browser app reads before rendering, so nothing flashes "loading". */
+function initialDataScript(data) {
+  return `<script type="application/json" id="initial-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+function buildPostListHtml(posts, isEn) {
+  if (posts.length === 0) {
+    return `<div class="post-card"><p>${isEn ? 'No articles published in English yet.' : 'Nenhum artigo publicado ainda.'}</p></div>`;
+  }
+  const base = isEn ? '/en/blog' : '/blog';
+  return posts
+    .map((post) => {
+      const href = `${base}/${encodeURIComponent(post.slug)}`;
+      return `<article class="post-card"><h2><a href="${escapeHtml(href)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt || post.description || '')}</p></article>`;
+    })
+    .join('');
+}
+
+async function renderBlogList(lang) {
+  const isEn = lang === 'en';
+  const page = await getFrontendPage(isEn ? '/en/blog/index.html' : '/blog/index.html');
+  const posts = readPosts()
+    .map((p) => ({ ...p, lang: normalizeLang(p) }))
+    .filter((p) => p.lang === lang);
+  // Function replacers throughout: post text may contain "$$", which a string replacement eats.
+  return page
+    .replace(/<p class="post-meta" role="status">[^<]*<\/p>/, () => buildPostListHtml(posts, isEn))
+    .replace('</body>', () => `${initialDataScript({ lang, posts })}</body>`);
 }
 
 function resolveOgImage(post) {
@@ -780,6 +806,12 @@ async function handleRequest(req, res) {
     return res.end(req.method === 'HEAD' ? undefined : rss);
   }
 
+  if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/blog' || pathname === '/en/blog')) {
+    const html = await renderBlogList(pathname === '/blog' ? 'pt-BR' : 'en');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? undefined : html);
+  }
+
   if (
     (req.method === 'GET' || req.method === 'HEAD') &&
     (pathname.startsWith('/blog/') || pathname.startsWith('/en/blog/'))
@@ -798,14 +830,23 @@ async function handleRequest(req, res) {
     }
 
     try {
-      const template = await getHtmlTemplate();
+      const template = await getFrontendPage('/blog-template.html');
+      // Same header and footer as the rest of the site around the article.
+      const shell = rootContent(await getFrontendPage(isEnRoute ? '/en/blog/index.html' : '/blog/index.html'));
+      const inShell = (content) =>
+        shell.replace(/<article class="page-blog">[\s\S]*<\/article>/, () => content);
       const posts = readPosts();
       const post = posts.find((p) => p.slug === slug && normalizeLang(p) === targetLang);
 
       if (post) {
+        const data = {
+          lang: targetLang,
+          post: { ...post, lang: targetLang, alternateSlug: findSiblingPost(posts, post)?.slug },
+        };
         let html = template
-          .replace('<!--app-head-->', buildBlogPostHeadTags(post, posts))
-          .replace('<!--app-html-->', buildBlogPostBodyHtml(post));
+          .replace('<!--app-head-->', () => buildBlogPostHeadTags(post, posts))
+          .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post)))
+          .replace('</body>', () => `${initialDataScript(data)}</body>`);
         if (isEnRoute) {
           html = html.replace('<html lang="pt-BR">', '<html lang="en">');
         }
@@ -901,7 +942,7 @@ async function handleRequest(req, res) {
     return sendJson(res, 202, { ok: true, id: entry.id });
   }
 
-  if (req.method === 'POST' && pathname === '/api/auth/verify') {
+  if (req.method === 'GET' && pathname === '/api/studio/me') {
     if (!requireStudio(req, res)) return;
     return sendJson(res, 200, { ok: true });
   }
@@ -923,7 +964,7 @@ async function handleRequest(req, res) {
     return fs.createReadStream(filePath).pipe(res);
   }
 
-  if (req.method === 'POST' && pathname === '/api/uploads') {
+  if (req.method === 'POST' && pathname === '/api/studio/uploads') {
     if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
@@ -976,7 +1017,7 @@ async function handleRequest(req, res) {
     });
   }
 
-  if (req.method === 'POST' && pathname === '/api/translate') {
+  if (req.method === 'POST' && pathname === '/api/studio/translate') {
     if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
@@ -993,7 +1034,7 @@ async function handleRequest(req, res) {
     }
   }
 
-  if (req.method === 'POST' && pathname === '/api/posts/pair') {
+  if (req.method === 'POST' && pathname === '/api/studio/posts/pair') {
     if (!requireStudio(req, res)) return;
     try {
       const body = await readJsonBody(req);
@@ -1039,7 +1080,7 @@ async function handleRequest(req, res) {
     }
   }
 
-  if (req.method === 'POST' && pathname === '/api/posts') {
+  if (req.method === 'POST' && pathname === '/api/studio/posts') {
     if (!requireStudio(req, res)) return;
     try {
       const post = await readJsonBody(req);
@@ -1068,9 +1109,9 @@ async function handleRequest(req, res) {
     }
   }
 
-  if (req.method === 'DELETE' && pathname.startsWith('/api/posts/')) {
+  if (req.method === 'DELETE' && pathname.startsWith('/api/studio/posts/')) {
     if (!requireStudio(req, res)) return;
-    const slug = decodeURIComponent(pathname.slice('/api/posts/'.length));
+    const slug = decodeURIComponent(pathname.slice('/api/studio/posts/'.length));
     const langParam = reqUrl.searchParams.get('lang');
     const posts = readPosts();
     const target = posts.find((p) =>

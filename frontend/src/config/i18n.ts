@@ -70,3 +70,13 @@ export function AlternateUrlProvider({ children }: { children: ReactNode }) {
 export function useAlternateUrl() {
   return useContext(AlternateUrlContext);
 }
+
+/** "2026-12-22" as "22 de dez. de 2026" / "Dec 22, 2026". */
+export function formatDate(isoDate: string, locale: Locale): string {
+  const date = new Date(`${isoDate.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString(locale === 'en' ? 'en-US' : 'pt-BR', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
+}

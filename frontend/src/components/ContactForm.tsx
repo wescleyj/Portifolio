@@ -70,6 +70,8 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
           <input
             id="contact-name"
             type="text"
+            autoComplete="name"
+            maxLength={120}
             required
             placeholder={isEn ? 'Your name' : 'Seu nome'}
             value={name}
@@ -81,6 +83,8 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
           <input
             id="contact-email"
             type="email"
+            autoComplete="email"
+            maxLength={200}
             required
             placeholder={isEn ? 'you@example.com' : 'voce@exemplo.com'}
             value={email}
@@ -94,7 +98,8 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
         <input
           id="contact-subject"
           type="text"
-          required
+          maxLength={200}
+            required
           placeholder={isEn ? 'Project, internship, collaboration...' : 'Projeto, estágio, colaboração...'}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
@@ -106,7 +111,8 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
         <textarea
           id="contact-message"
           rows={5}
-          required
+          maxLength={5000}
+            required
           placeholder={isEn ? 'Write your message...' : 'Escreva sua mensagem...'}
           value={message}
           onChange={(e) => setMessage(e.target.value)}

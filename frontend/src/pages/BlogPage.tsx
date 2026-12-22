@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { getLocaleFromPath } from '../config/i18n';
+import { formatDate, getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
-import { BlogPost, fetchPosts } from '../data/posts';
+import { BlogPost, fetchPosts, readInitialData } from '../data/posts';
 
 export function BlogPage() {
   const { pathname } = useLocation();
@@ -11,15 +11,21 @@ export function BlogPage() {
   const allLabel = isEn ? 'All' : 'Todos';
   const blogBase = isEn ? '/en/blog' : '/blog';
 
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initial] = useState(() => {
+    const data = readInitialData();
+    return data?.lang === locale ? data.posts : undefined;
+  });
+  const [posts, setPosts] = useState<BlogPost[]>(initial ?? []);
+  const [loading, setLoading] = useState(!initial);
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>(allLabel);
 
   useEffect(() => {
     setSelectedTag(allLabel);
-    setPosts([]);
-    setLoading(true);
+    if (!initial) {
+      setPosts([]);
+      setLoading(true);
+    }
     let active = true;
     fetchPosts(locale).then((loaded) => {
       if (!active) return;
@@ -29,7 +35,7 @@ export function BlogPage() {
     return () => {
       active = false;
     };
-  }, [locale, allLabel]);
+  }, [locale, allLabel, initial]);
 
   const allTags = useMemo(() => {
     const tags = new Set<string>();
@@ -127,7 +133,7 @@ export function BlogPage() {
               <div className="post-meta">
                 <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
                 <span> · </span>
-                <time dateTime={post.datePublished}>{post.datePublished}</time>
+                <time dateTime={post.datePublished}>{formatDate(post.datePublished, locale)}</time>
                 <span> · </span>
                 <span>{post.readTime}</span>
               </div>

@@ -14,8 +14,9 @@ services:
       start_period: 15s
     security_opt:
       - no-new-privileges:true
+    read_only: true
     environment:
-      STUDIO_HASH: ${VITE_STUDIO_HASH:-}
+      STUDIO_USERS: ${STUDIO_USERS:-wescley}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       CONTACT_FROM: ${CONTACT_FROM:-Contato wescley.dev <onboarding@resend.dev>}
@@ -45,7 +46,16 @@ services:
     labels:
       caddy_0: wescley.dev
       caddy_0.import: common_config
-      caddy_0.reverse_proxy: "{{upstreams 80}}"
+      # "route" mantém esta ordem: descarta identidades forjadas, autentica o studio, repassa.
+      caddy_0.route.0_request_header: -X-Authentik-*
+      caddy_0.route.1_@studio.path: /_studio-wj9x4k2m /_studio-wj9x4k2m/* /api/studio/*
+      caddy_0.route.2_reverse_proxy: /outpost.goauthentik.io/* http://authentik-server:9000
+      caddy_0.route.3_forward_auth: "@studio http://authentik-server:9000"
+      caddy_0.route.3_forward_auth.uri: /outpost.goauthentik.io/auth/caddy
+      # O authentik usa o primeiro IP deste header, que o visitante pode forjar
+      caddy_0.route.3_forward_auth.header_up: X-Forwarded-For {client_ip}
+      caddy_0.route.3_forward_auth.copy_headers: X-Authentik-Username
+      caddy_0.route.4_reverse_proxy: "{{upstreams 80}}"
       caddy_1: www.wescley.dev
       caddy_1.import: common_config
       caddy_1.redir: "https://wescley.dev{uri} permanent"

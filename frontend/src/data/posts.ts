@@ -111,20 +111,46 @@ export async function fetchPostBySlug(
   }
 }
 
-export async function verifyStudioHash(hash: string): Promise<boolean> {
-  const res = await fetch('/api/auth/verify', {
-    method: 'POST',
-    headers: { 'X-Studio-Hash': hash },
+/**
+ * Studio calls rely on the authentik session cookie. When it expires, the proxy answers
+ * with a redirect to the login page: reload so the browser can follow it.
+ */
+async function studioFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...init.headers, 'X-Studio': '1' },
+    redirect: 'manual',
   });
-  return res.ok;
+  if (res.type === 'opaqueredirect') {
+    window.location.reload();
+    throw new Error('Sessão expirada. Entrando novamente...');
+  }
+  return res;
 }
 
-export async function publishPost(post: BlogPost, hash: string): Promise<BlogPost> {
-  const res = await fetch('/api/posts', {
+export async function checkStudioAccess(): Promise<boolean> {
+  try {
+    return (await studioFetch('/api/studio/me')).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Posts the server embedded in the page it rendered (absent on client-side navigation). */
+export function readInitialData(): { lang: Locale; posts?: BlogPost[]; post?: BlogPost } | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    return JSON.parse(document.getElementById('initial-data')?.textContent || 'null');
+  } catch {
+    return null;
+  }
+}
+
+export async function publishPost(post: BlogPost): Promise<BlogPost> {
+  const res = await studioFetch('/api/studio/posts', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Studio-Hash': hash,
     },
     body: JSON.stringify(post),
   });
@@ -137,13 +163,11 @@ export async function publishPost(post: BlogPost, hash: string): Promise<BlogPos
 export async function publishPostPair(
   pt: BlogPost,
   en: BlogPost,
-  hash: string,
 ): Promise<{ pt: BlogPost; en: BlogPost }> {
-  const res = await fetch('/api/posts/pair', {
+  const res = await studioFetch('/api/studio/posts/pair', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Studio-Hash': hash,
     },
     body: JSON.stringify({ pt, en }),
   });
@@ -156,13 +180,11 @@ export async function publishPostPair(
 
 export async function translatePostApi(
   payload: { apiKey?: string; model: string; post: TranslationPostInput },
-  hash: string,
 ): Promise<TranslatedPostOutput> {
-  const res = await fetch('/api/translate', {
+  const res = await studioFetch('/api/studio/translate', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Studio-Hash': hash,
     },
     body: JSON.stringify(payload),
   });
@@ -173,18 +195,17 @@ export async function translatePostApi(
   return (await res.json()) as TranslatedPostOutput;
 }
 
-export async function deletePostApi(slug: string, hash: string, lang?: Locale): Promise<void> {
+export async function deletePostApi(slug: string, lang?: Locale): Promise<void> {
   const qs = lang ? `?lang=${encodeURIComponent(lang)}` : '';
-  const res = await fetch(`/api/posts/${encodeURIComponent(slug)}${qs}`, {
+  const res = await studioFetch(`/api/studio/posts/${encodeURIComponent(slug)}${qs}`, {
     method: 'DELETE',
-    headers: { 'X-Studio-Hash': hash },
   });
   if (!res.ok) {
     throw new Error('Falha ao apagar artigo no servidor.');
   }
 }
 
-export async function uploadImageApi(file: File, hash: string): Promise<string> {
+export async function uploadImageApi(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
@@ -192,11 +213,10 @@ export async function uploadImageApi(file: File, hash: string): Promise<string> 
     reader.readAsDataURL(file);
   });
 
-  const res = await fetch('/api/uploads', {
+  const res = await studioFetch('/api/studio/uploads', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Studio-Hash': hash,
     },
     body: JSON.stringify({ dataUrl }),
   });
