@@ -2,7 +2,14 @@ services:
   blog-api:
     container_name: blog-api
     build: ./blog-api
+    mem_limit: 256m
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/rss.xml"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     security_opt:
       - no-new-privileges:true
     environment:
@@ -21,7 +28,14 @@ services:
       context: ./frontend
       args:
         VITE_STUDIO_HASH: ${VITE_STUDIO_HASH:-}
+    mem_limit: 128m
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     security_opt:
       - no-new-privileges:true
     depends_on:
