@@ -1,0 +1,38 @@
+name: Check pull request
+
+# Valida o PR antes do merge. Não publica nada e não recebe secrets.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Test blog API
+        run: node --test blog-api/server.test.mjs
+
+      - name: Install, typecheck and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit -p .
+          npm run build
+
+      - name: Build container images
+        run: docker compose build
