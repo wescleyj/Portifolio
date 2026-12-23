@@ -18,7 +18,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     architecture:
       'Frontend em React + Vite com build SSG via StaticRouter, dados estruturados Schema.org (ProfilePage + Person), robots.txt e llms.txt servidos via Nginx atrás de Caddy.',
     stack: ['React', 'Vite', 'TypeScript', 'SSG', 'Schema.org', 'Docker'],
-    repoUrl: 'https://github.com/wescleyj/Portifolio',
+    repoUrl: 'https://github.com/wescleyj/portfolio',
     demoUrl: 'https://wescley.dev',
   },
   {
@@ -88,7 +88,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     architecture:
       'React + Vite frontend with SSG build via StaticRouter, Schema.org structured data (ProfilePage + Person), robots.txt, and llms.txt served via Nginx behind Caddy.',
     stack: ['React', 'Vite', 'TypeScript', 'SSG', 'Schema.org', 'Docker'],
-    repoUrl: 'https://github.com/wescleyj/Portifolio',
+    repoUrl: 'https://github.com/wescleyj/portfolio',
     demoUrl: 'https://wescley.dev/en',
   },
   {

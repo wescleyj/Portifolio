@@ -78,7 +78,7 @@ export const ENTITY = {
     linkedin: 'https://www.linkedin.com/in/wescleyj/',
     github: 'https://github.com/wescleyj',
     lattes: 'https://lattes.cnpq.br/4256258086457675',
-    devto: 'https://dev.to/wescley_jr',
+    devto: 'https://dev.to/wescleyj',
   },
 } as const;
 
