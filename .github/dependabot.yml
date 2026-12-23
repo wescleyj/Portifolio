@@ -1,13 +1,15 @@
 version: 2
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: npm
     directory: /frontend
-    schedule:
-      interval: weekly
-    groups:
-      npm:
-        patterns: ['*']
+    patterns: ["*"]
+    multi-ecosystem-group: weekly
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: weekly
