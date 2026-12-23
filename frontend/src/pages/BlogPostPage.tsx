@@ -165,7 +165,7 @@ export function BlogPostPage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
       />
 
       <nav className="back-nav" aria-label={isEn ? 'Article navigation' : 'Navegação do artigo'}>
