@@ -637,6 +637,29 @@ function slugifyEn(text) {
     .replace(/^-+|-+$/g, '');
 }
 
+// Overridable so tests can point at a fake API without waiting between attempts.
+const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com';
+const GEMINI_RETRY_MS = Number(process.env.GEMINI_RETRY_MS || 2000);
+const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
+// An overloaded model (503) gets three attempts, then the reserve model one.
+// Any other answer, including the quota error 429, is returned at once.
+async function callGemini(model, apiKey, body) {
+  const attempts = [model, model, model];
+  if (model !== GEMINI_FALLBACK_MODEL) attempts.push(GEMINI_FALLBACK_MODEL);
+  let apiRes;
+  for (const [i, current] of attempts.entries()) {
+    apiRes = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(current)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body,
+    });
+    if (apiRes.status !== 503 || i === attempts.length - 1) return { apiRes, usedModel: current };
+    await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_MS * (i + 1)));
+  }
+}
+
 async function translatePostWithGemini({ apiKey, model, post }) {
   const effectiveKey = String(apiKey || GEMINI_API_KEY || '').trim();
   if (!effectiveKey) {
@@ -644,7 +667,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
       'Chave API do Google AI Studio não configurada. Informe a chave no Studio ou defina GEMINI_API_KEY no servidor.',
     );
   }
-  const effectiveModel = String(model || 'gemini-2.5-flash').trim();
+  const effectiveModel = String(model || GEMINI_DEFAULT_MODEL).trim();
   const blocks = Array.isArray(post?.blocks) ? post.blocks : [];
 
   const systemInstruction = [
@@ -682,26 +705,12 @@ async function translatePostWithGemini({ apiKey, model, post }) {
     })),
   };
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveModel)}:generateContent?key=${encodeURIComponent(effectiveKey)}`;
-  const apiRes = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: JSON.stringify(inputPayload) }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-        // Tradução não precisa de "thinking": reduz tokens consumidos na cota gratuita.
-        ...(/flash/i.test(effectiveModel) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-      },
-    }),
+  const requestBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    contents: [{ role: 'user', parts: [{ text: JSON.stringify(inputPayload) }] }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
   });
+  const { apiRes, usedModel } = await callGemini(effectiveModel, effectiveKey, requestBody);
 
   const apiData = await apiRes.json().catch(() => ({}));
   if (!apiRes.ok) {
@@ -758,6 +767,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
     typeof parsed?.title === 'string' && parsed.title.trim() ? parsed.title.trim() : String(post?.title || '');
 
   return {
+    usedModel,
     slug: slugifyEn(parsed?.slug || translatedTitle) || 'english-article',
     title: translatedTitle,
     seoTitle: typeof parsed?.seoTitle === 'string' ? parsed.seoTitle.trim() : '',

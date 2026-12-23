@@ -24,7 +24,7 @@ const frontend = http.createServer((req, res) => {
 before(async () => {
   await new Promise((resolve) => frontend.listen(3998, '127.0.0.1', resolve));
   proc = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
-    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json') },
+    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5' },
   });
   await new Promise((resolve) => proc.stdout.once('data', resolve));
 });
@@ -91,4 +91,27 @@ test('formulário de contato recusa corpo grande demais', async () => {
     body: JSON.stringify({ message: 'a'.repeat(100_000) }),
   }).catch(() => ({ status: 'reset' }));
   assert.ok(res.status === 413 || res.status === 'reset', String(res.status));
+});
+
+test('translation retries an overloaded model, then uses the reserve model', async () => {
+  const calls = [];
+  const gemini = http.createServer((req, res) => {
+    calls.push(req.url.split('/').pop().split(':')[0]);
+    if (calls.at(-1) !== 'gemini-3.5-flash-lite') {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'high demand' } }));
+    }
+    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"title":"Hello","blocks":[]}' }] } }] }));
+  });
+  await new Promise((resolve) => gemini.listen(3997, '127.0.0.1', resolve));
+  const res = await fetch(`${BASE}/api/studio/translate`, {
+    method: 'POST',
+    headers: asOwner,
+    body: JSON.stringify({ apiKey: 'test-key', model: 'gemini-helium', post: { title: 'Olá', blocks: [] } }),
+  });
+  const data = await res.json();
+  gemini.close();
+  assert.equal(res.status, 200);
+  assert.equal(data.usedModel, 'gemini-3.5-flash-lite');
+  assert.deepEqual(calls, ['gemini-helium', 'gemini-helium', 'gemini-helium', 'gemini-3.5-flash-lite']);
 });
