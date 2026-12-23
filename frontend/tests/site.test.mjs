@@ -112,11 +112,13 @@ test('o lastmod acompanha o conteúdo (se falhar, rode: npm run lastmod)', async
   const { contentHash } = await import('../lastmod.mjs');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'content-dates.json'), 'utf-8'));
   for (const pair of pairs) {
-    assert.equal(manifest[pair.pt]?.hash, contentHash(pages.get(pair.pt), pages.get(pair.en)), pair.pt);
-    assert.equal(pair.lastmod, manifest[pair.pt].lastmod, pair.pt);
-    assert.match(pair.lastmod, /^\d{4}-\d{2}-\d{2}$/);
+    for (const [route, lastmod] of [[pair.pt, pair.lastmod], [pair.en, pair.lastmodEn]]) {
+      assert.equal(manifest[route]?.hash, contentHash(pages.get(route)), route);
+      assert.equal(lastmod, manifest[route].lastmod, route);
+      assert.match(lastmod, /^\d{4}-\d{2}-\d{2}$/);
+    }
   }
-  assert.deepEqual(Object.keys(manifest).sort(), pairs.map((p) => p.pt).sort());
+  assert.deepEqual(Object.keys(manifest).sort(), [...routes].sort());
 });
 
 test('llms.txt lista as páginas de cada projeto', () => {
@@ -161,7 +163,9 @@ test('regra: dado estruturado só cita o que está visível na página', () => {
   for (const [route, html] of pages) {
     const text = visibleText(html);
     for (const schema of jsonLd(html)) {
-      const terms = [...(schema.mainEntity?.knowsAbout ?? []), ...(schema.programmingLanguage ?? [])];
+      const school = schema.mainEntity?.alumniOf;
+      if (school) assert.ok(school.name, `${route}: alumniOf sem nome`);
+      const terms = [...(school ? [school.name, ...school.alternateName] : []), ...(schema.mainEntity?.knowsAbout ?? []), ...(schema.programmingLanguage ?? [])];
       for (const term of terms) assert.ok(text.includes(term.toLowerCase()), `${route}: "${term}" não aparece na página`);
     }
   }
@@ -245,4 +249,10 @@ test('regra: robots.txt libera a busca do ChatGPT e não tem grupo que solte as 
     for (const rule of general) assert.ok(group.disallow.includes(rule), `${group.agents}: falta ${rule}`);
   }
   assert.match(read('robots.txt'), /^Sitemap: https:\/\/wescley\.dev\/sitemap\.xml$/m);
+});
+
+// A JetBrains Mono junta "</>" num glifo só (ligadura), e o logo fica torto.
+test('o logo não usa ligaduras', () => {
+  const css = fs.readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf-8');
+  assert.match(css.match(/^\.brand-mark \{[^}]*\}/m)[0], /font-variant-ligatures:\s*none/);
 });

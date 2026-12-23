@@ -53,7 +53,10 @@ export function BlogPostPage() {
   }, [slug, locale, setAlternatePath, initial]);
 
   useEffect(() => {
-    if (post) document.title = post.seoTitle || `${post.title} — ${ENTITY.shortName}`;
+    if (!post) return;
+    // Mesma regra do servidor: o nome do autor sai quando não cabe.
+    const full = `${post.title} — ${ENTITY.shortName}`;
+    document.title = post.seoTitle || post.seo_title || (full.length <= 60 ? full : post.title);
   }, [post]);
 
   useEffect(() => {
@@ -132,6 +135,7 @@ export function BlogPostPage() {
   }
 
   const url = `${SITE_URL}${blogBase}/${post.slug}`;
+  const firstImage = post.sections.findIndex((section) => section.image);
   async function handleCopyUrl() {
     try {
       await navigator.clipboard.writeText(url);
@@ -226,11 +230,12 @@ export function BlogPostPage() {
               <figure className="article-figure">
                 <img
                   src={webpUrl(section.image.url)}
-                  alt={section.image.alt}
+                  alt={section.image.alt || section.heading || post.title}
                   width={section.image.width}
                   height={section.image.height}
                   // A primeira imagem pode ser o maior elemento da tela (LCP): não adiar.
-                  loading={index === 0 ? 'eager' : 'lazy'}
+                  loading={index === firstImage ? undefined : 'lazy'}
+                  fetchPriority={index === firstImage ? 'high' : undefined}
                 />
                 {section.image.alt && <figcaption>{section.image.alt}</figcaption>}
               </figure>

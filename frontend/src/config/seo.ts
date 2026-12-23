@@ -401,6 +401,11 @@ function visibleText(html: string): string {
 function keepVisible(schema: any, text: string) {
   const shown = (terms: string[]) => terms.filter((term) => text.includes(term.toLowerCase()));
   if (schema.mainEntity?.knowsAbout) schema.mainEntity.knowsAbout = shown(schema.mainEntity.knowsAbout);
+  const school = schema.mainEntity?.alumniOf;
+  if (school) {
+    const [name, ...others] = shown([school.name, ...school.alternateName]);
+    schema.mainEntity.alumniOf = { ...school, name, alternateName: others };
+  }
   if (schema.programmingLanguage) schema.programmingLanguage = shown(schema.programmingLanguage);
   return schema;
 }
