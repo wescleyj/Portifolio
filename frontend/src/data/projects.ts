@@ -35,7 +35,7 @@ export const PROJECTS_PT: ProjectItem[] = [
   {
     title: 'Lumiere — Plataforma de Gerenciamento de Filmes',
     summary:
-      'Plataforma web e banco de dados relacional para gerenciamento de filmes on-line (streaming), desenvolvida para as disciplinas de BD I e LBD I na UFCIMG (antigo CEFET-MG).',
+      'Plataforma web e banco de dados relacional para gerenciamento de filmes on-line (streaming), desenvolvida para as disciplinas de BD I e LBD I na UFCI/MG (antigo CEFET-MG).',
     problem:
       'Modelar e integrar um banco de dados relacional consistente com uma interface web para catálogo, usuários e gerenciamento de mídia.',
     architecture:
@@ -105,7 +105,7 @@ export const PROJECTS_EN: ProjectItem[] = [
   {
     title: 'Lumiere — Movie Management Platform',
     summary:
-      'Web platform and relational database for online movie streaming management, built for DB I and DB Lab I courses at UFCIMG (formerly CEFET-MG).',
+      'Web platform and relational database for online movie streaming management, built for DB I and DB Lab I courses at UFCI/MG (formerly CEFET-MG).',
     problem:
       'Modeling and integrating a consistent relational database with a web interface for catalog, users, and media management.',
     architecture:

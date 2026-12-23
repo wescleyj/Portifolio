@@ -41,7 +41,7 @@ export function CookieBanner({
       aria-label={isEn ? 'Cookie and storage preferences' : 'Preferências de cookies e armazenamento'}
       aria-live="polite"
     >
-      <div className="container cookie-inner">
+      <div className="container cookie-inner" data-nosnippet="">
         <div className="cookie-copy">
           <strong>{isEn ? 'Cookies & Preferences' : 'Cookies e Preferências (LGPD)'}</strong>
           <p>

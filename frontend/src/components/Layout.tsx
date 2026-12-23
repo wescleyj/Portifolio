@@ -116,8 +116,8 @@ export function Layout({ children }: LayoutProps) {
             <p className="footer-name">{ENTITY.name}</p>
             <p className="footer-tagline">
               {isEn
-                ? 'Computer Engineering (UFCIMG, formerly CEFET-MG) · Software Dev Intern at EloGroup · Project Director at Commit Jr.'
-                : 'Engenharia de Computação (UFCIMG, antigo CEFET-MG) · Estagiário na EloGroup · Diretor de Projetos na Commit Jr.'}
+                ? 'Computer Engineering (UFCI/MG, formerly CEFET-MG) · Software Dev Intern at EloGroup · Project Director at Commit Jr.'
+                : 'Engenharia de Computação (UFCI/MG, antigo CEFET-MG) · Estagiário na EloGroup · Diretor de Projetos na Commit Jr.'}
             </p>
           </div>
           <ul
@@ -149,6 +149,11 @@ export function Layout({ children }: LayoutProps) {
                 rel="noopener noreferrer me"
               >
                 Lattes
+              </a>
+            </li>
+            <li>
+              <a href={ENTITY.socialProfiles.devto} target="_blank" rel="noopener noreferrer me">
+                DEV
               </a>
             </li>
             <li>

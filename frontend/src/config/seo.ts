@@ -10,6 +10,7 @@ export interface RouteSeoMeta {
 export interface BlogPostSchemaInput {
   headline: string;
   description: string;
+  image: string;
   url: string;
   datePublished: string;
   dateModified?: string;
@@ -27,13 +28,14 @@ export const ENTITY = {
   shortName: 'Wescley Júnior',
   alternateName: ['Wescley Júnior', 'Wescley Navarro', 'Wescley Dev'],
   url: SITE_URL,
-  jobTitle: 'Desenvolvedor de Software, Programador e Estagiário em Desenvolvimento',
+  jobTitle: 'Desenvolvedor de Software',
   description:
-    'Estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software, programador e dev (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
+    'Estudante de Engenharia de Computação na UFCI/MG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
   alumniOf: {
     '@type': 'CollegeOrUniversity',
-    name: 'UFCIMG (antigo CEFET-MG — Centro Federal de Educação Tecnológica de Minas Gerais)',
+    name: 'Universidade Federal de Ciência e Inovação de Minas Gerais',
     alternateName: [
+      'UFCI/MG',
       'UFCIMG',
       'CEFET-MG',
       'Centro Federal de Educação Tecnológica de Minas Gerais',
@@ -82,51 +84,51 @@ export const ENTITY = {
 
 export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
-    title: 'Wescley Júnior — Desenvolvedor de Software, Programador & Dev',
+    title: 'Wescley Júnior — Desenvolvedor de Software',
     description:
-      'Portfólio de Wescley Júnior, desenvolvedor de software, programador e dev (Python, Java, C, React, TypeScript). Eng. de Computação UFCIMG e EloGroup.',
+      'Portfólio de Wescley Júnior, desenvolvedor de software (Python, Java, C, React, TypeScript). Eng. de Computação UFCI/MG e EloGroup.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
   '/sobre': {
-    title: 'Sobre Wescley Júnior — Desenvolvedor, Programador & Dev | UFCIMG',
+    title: 'Sobre Wescley Júnior — Desenvolvedor de Software | UFCI/MG',
     description:
-      'Sobre Wescley Júnior: dev e programador na UFCIMG (ex-CEFET-MG), EloGroup, Commit Jr., Currículo Lattes e stack em Python, Java, C, TypeScript e React.',
+      'Sobre Wescley Júnior: Engenharia de Computação na UFCI/MG (ex-CEFET-MG), EloGroup, Commit Jr., Currículo Lattes e stack em Python, Java, C, TypeScript e React.',
     canonical: `${SITE_URL}/sobre`,
     ogType: 'profile',
   },
   '/projetos': {
-    title: 'Projetos Dev — Wescley Júnior | Desenvolvedor & Programador',
+    title: 'Projetos de Software — Wescley Júnior',
     description:
-      'Projetos de desenvolvimento de software do programador e dev Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
+      'Projetos de desenvolvimento de software de Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
     canonical: `${SITE_URL}/projetos`,
     ogType: 'website',
   },
   '/blog': {
-    title: 'Blog Dev & Programação — Wescley Júnior | Desenvolvedor',
+    title: 'Blog Técnico — Wescley Júnior | Software e Segurança',
     description:
-      'Artigos técnicos para desenvolvedores e programadores sobre engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
+      'Artigos técnicos sobre segurança, engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
     canonical: `${SITE_URL}/blog`,
     ogType: 'website',
   },
   '/contato': {
-    title: 'Contato — Wescley Júnior | Desenvolvedor & Programador',
+    title: 'Contato — Wescley Júnior',
     description:
-      'Entre em contato com o desenvolvedor e programador Wescley Júnior pelo formulário direto ou pelos perfis oficiais: GitHub, LinkedIn e Currículo Lattes.',
+      'Entre em contato com o desenvolvedor Wescley Júnior pelo formulário direto ou pelos perfis oficiais: GitHub, LinkedIn e Currículo Lattes.',
     canonical: `${SITE_URL}/contato`,
     ogType: 'website',
   },
   '/en': {
     title: 'Wescley Júnior — Software Developer & Computer Engineering',
     description:
-      'Portfolio of Wescley Júnior, Software Developer (Python, Java, C, React, TypeScript), Computer Engineering at UFCIMG (formerly CEFET-MG) and Intern at EloGroup.',
+      'Portfolio of Wescley Júnior, Software Developer (Python, Java, C, React, TypeScript), Computer Engineering at UFCI/MG (formerly CEFET-MG) and Intern at EloGroup.',
     canonical: `${SITE_URL}/en`,
     ogType: 'profile',
   },
   '/en/about': {
-    title: 'About Wescley Júnior — Software Developer | UFCIMG & EloGroup',
+    title: 'About Wescley Júnior — Software Developer | UFCI/MG & EloGroup',
     description:
-      'About Wescley Júnior Gonçalves Navarro: Computer Engineering at UFCIMG (formerly CEFET-MG), Software Development Intern at EloGroup, Project Director at Commit Jr.',
+      'About Wescley Júnior Gonçalves Navarro: Computer Engineering at UFCI/MG (formerly CEFET-MG), Software Development Intern at EloGroup, Project Director at Commit Jr.',
     canonical: `${SITE_URL}/en/about`,
     ogType: 'profile',
   },
@@ -181,7 +183,7 @@ export function buildProfilePageJsonLd(lang: Locale = 'pt-BR') {
       url: isEn ? `${SITE_URL}/en` : ENTITY.url,
       jobTitle: isEn ? 'Software Developer & Computer Engineering Student' : ENTITY.jobTitle,
       description: isEn
-        ? 'Computer Engineering student at UFCIMG (formerly CEFET-MG), Software Development Intern at EloGroup, software developer (Java, Python, C, TypeScript, React), and Project Director at Commit Jr.'
+        ? 'Computer Engineering student at UFCI/MG (formerly CEFET-MG), Software Development Intern at EloGroup, software developer (Java, Python, C, TypeScript, React), and Project Director at Commit Jr.'
         : ENTITY.description,
       alumniOf: ENTITY.alumniOf,
       worksFor: ENTITY.worksFor,
@@ -199,6 +201,7 @@ export function buildBlogPostingJsonLd(post: BlogPostSchemaInput) {
     inLanguage: post.inLanguage ?? 'pt-BR',
     headline: post.headline,
     description: post.description,
+    image: post.image,
     url: post.url,
     datePublished: post.datePublished,
     dateModified: post.dateModified ?? post.datePublished,
@@ -301,7 +304,7 @@ export function renderHeadTags(pathname: string): string {
   const tags = [
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
-    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, software developer, software engineer, Engenharia de Computação, UFCIMG, CEFET-MG, Python, Java, C, TypeScript, React, Lattes" />`,
+    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, software developer, software engineer, Engenharia de Computação, UFCI/MG, CEFET-MG, Python, Java, C, TypeScript, React, Lattes" />`,
     `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonical)}" />`,

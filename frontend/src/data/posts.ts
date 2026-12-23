@@ -27,6 +27,7 @@ export interface BlogPost {
   tags: string[];
   excerpt: string;
   sections: BlogSection[];
+  related?: { slug: string; title: string }[];
 }
 
 export interface TranslationBlockInput {

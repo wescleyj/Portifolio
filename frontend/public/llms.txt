@@ -1,10 +1,10 @@
 # Wescley Júnior Gonçalves Navarro
 
-> Portfólio oficial e base de conhecimento de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação na UFCIMG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software, programador e dev (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.
+> Portfólio oficial e base de conhecimento de Wescley Júnior Gonçalves Navarro, estudante de Engenharia de Computação na UFCI/MG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.
 
 ## Sobre e Identidade
 - [Página Inicial](https://wescley.dev/): Visão geral, apresentação profissional e projetos em destaque.
-- [Sobre Wescley Júnior](https://wescley.dev/sobre): Biografia completa, formação na UFCIMG (antigo CEFET-MG), estágio na EloGroup, atuação na Commit Jr. e habilidades técnicas.
+- [Sobre Wescley Júnior](https://wescley.dev/sobre): Biografia completa, formação na UFCI/MG (antigo CEFET-MG), estágio na EloGroup, atuação na Commit Jr. e habilidades técnicas.
 - [Contato](https://wescley.dev/contato): Formulário de contato direto e canais oficiais.
 
 ## Projetos e Produção Técnica
@@ -15,3 +15,4 @@
 - [LinkedIn](https://www.linkedin.com/in/wescleyj/): Trajetória profissional e acadêmica.
 - [GitHub](https://github.com/wescleyj): Código-fonte, projetos open source e contribuições.
 - [Currículo Lattes](https://lattes.cnpq.br/4256258086457675): Produção acadêmica, formação e trajetória científica (CNPq).
+- [DEV Community](https://dev.to/wescley_jr): Artigos técnicos em inglês.

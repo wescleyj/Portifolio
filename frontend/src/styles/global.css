@@ -705,6 +705,10 @@ h3 {
   margin-top: 2rem;
 }
 
+.related-posts {
+  margin-top: 2.5rem;
+}
+
 .article-section p {
   color: var(--text-muted);
   margin: 0 0 1rem;

@@ -17,7 +17,7 @@ export function SobrePage() {
           <h2 id="bio-heading">Biography</h2>
           <p>
             I am <strong>Wescley Júnior Gonçalves Navarro</strong>, a{' '}
-            <strong>Computer Engineering</strong> student at <strong>UFCIMG</strong> (formerly{' '}
+            <strong>Computer Engineering</strong> student at <strong>UFCI/MG</strong> (formerly{' '}
             <strong>CEFET-MG</strong> — Federal Center for Technological Education of Minas
             Gerais), <strong>Software Development Intern at EloGroup</strong>, and{' '}
             <strong>Project Director at Commit Jr.</strong>, a computing junior enterprise.
@@ -36,7 +36,7 @@ export function SobrePage() {
             <div className="card">
               <h3>Academic Background</h3>
               <p>
-                B.Sc. student in <strong>Computer Engineering</strong> at <strong>UFCIMG</strong>{' '}
+                B.Sc. student in <strong>Computer Engineering</strong> at <strong>UFCI/MG</strong>{' '}
                 (formerly <strong>CEFET-MG</strong> — Federal Center for Technological Education of
                 Minas Gerais).
               </p>
@@ -81,7 +81,7 @@ export function SobrePage() {
             </li>
             <li className="timeline-item">
               <span className="timeline-badge">Undergraduate</span>
-              <h3>Computer Engineering — UFCIMG (formerly CEFET-MG)</h3>
+              <h3>Computer Engineering — UFCI/MG (formerly CEFET-MG)</h3>
               <p>
                 Solid foundation in algorithms, data structures, operating systems, computer
                 architecture (Verilog/MIPS), and relational databases.
@@ -109,6 +109,11 @@ export function SobrePage() {
                 Lattes CV — Academic record (CNPq)
               </a>
             </li>
+            <li>
+              <a href={ENTITY.socialProfiles.devto} target="_blank" rel="noopener noreferrer me">
+                DEV Community — Technical articles
+              </a>
+            </li>
           </ul>
           <p style={{ marginTop: '1rem' }}>
             <Link to="/en/contact" className="btn btn-secondary">
@@ -130,7 +135,7 @@ export function SobrePage() {
         <h2 id="bio-heading">Biografia</h2>
         <p>
           Sou <strong>Wescley Júnior Gonçalves Navarro</strong>, estudante de{' '}
-          <strong>Engenharia de Computação</strong> na <strong>UFCIMG</strong> (antigo{' '}
+          <strong>Engenharia de Computação</strong> na <strong>UFCI/MG</strong> (antigo{' '}
           <strong>CEFET-MG</strong> — Centro Federal de Educação Tecnológica de Minas Gerais),{' '}
           <strong>estagiário em desenvolvimento na EloGroup</strong> e{' '}
           <strong>Diretor de Projetos na Commit Jr.</strong>, empresa júnior vinculada à área de
@@ -152,7 +157,7 @@ export function SobrePage() {
             <h3>Formação Acadêmica</h3>
             <p>
               Graduando em <strong>Engenharia de Computação</strong> na{' '}
-              <strong>UFCIMG</strong> (antigo <strong>CEFET-MG</strong> — Centro Federal de
+              <strong>UFCI/MG</strong> (antigo <strong>CEFET-MG</strong> — Centro Federal de
               Educação Tecnológica de Minas Gerais).
             </p>
           </div>
@@ -196,7 +201,7 @@ export function SobrePage() {
           </li>
           <li className="timeline-item">
             <span className="timeline-badge">Graduação</span>
-            <h3>Engenharia de Computação — UFCIMG (antigo CEFET-MG)</h3>
+            <h3>Engenharia de Computação — UFCI/MG (antigo CEFET-MG)</h3>
             <p>
               Base sólida em algoritmos, estruturas de dados, sistemas operacionais, arquitetura de
               computadores (Verilog/MIPS) e banco de dados.
@@ -224,6 +229,11 @@ export function SobrePage() {
           <li>
             <a href={ENTITY.socialProfiles.lattes} target="_blank" rel="noopener noreferrer me">
               Currículo Lattes — Produção acadêmica e formação (CNPq)
+            </a>
+          </li>
+          <li>
+            <a href={ENTITY.socialProfiles.devto} target="_blank" rel="noopener noreferrer me">
+              DEV Community — Artigos técnicos em inglês
             </a>
           </li>
         </ul>
