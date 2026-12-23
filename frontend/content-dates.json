@@ -1,0 +1,46 @@
+{
+  "/": {
+    "hash": "f599f08ac071e1ab",
+    "lastmod": "2026-12-23"
+  },
+  "/sobre": {
+    "hash": "f7149273ef3dafd1",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos": {
+    "hash": "319957aeed23a972",
+    "lastmod": "2026-12-23"
+  },
+  "/blog": {
+    "hash": "3c0560a185b3e06e",
+    "lastmod": "2026-12-23"
+  },
+  "/contato": {
+    "hash": "c5c2729eef29b149",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/wescley-dev": {
+    "hash": "6a2d53f959564d99",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/rede-social-django": {
+    "hash": "2bf5162dfb6764b8",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/lumiere": {
+    "hash": "1bebf607ff0c117a",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/visao-robo-c": {
+    "hash": "48b346b83c85f2b7",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/processador-mips-verilog": {
+    "hash": "b78df13fc7456c02",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/vila-da-folha-java": {
+    "hash": "21e8a418bf1b71ab",
+    "lastmod": "2026-12-23"
+  }
+}

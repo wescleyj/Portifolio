@@ -13,9 +13,14 @@ let proc;
 
 // Stands in for the static frontend that blog-api reads its page shells from.
 const shell = (body) => `<!doctype html><html lang="pt-BR"><head><!--app-head--></head><body>\n    <div id="root">${body}</div>\n  </body></html>`;
+const ROUTES = [
+  { pt: '/', en: '/en', lastmod: '2026-12-23', changefreq: 'weekly', priority: '1.0', images: ['https://wescley.dev/foto.jpg'] },
+  { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.8' },
+  { pt: '/projetos/x', en: '/en/projects/x', lastmod: '2026-12-20', changefreq: 'monthly', priority: '0.7' },
+];
 const frontend = http.createServer((req, res) => {
   res.end(
-    req.url === '/llms-base.txt' ? '# Base\n' : req.url === '/blog-template.html'
+    req.url === '/routes.json' ? JSON.stringify(ROUTES) : req.url === '/llms-base.txt' ? '# Base\n' : req.url === '/blog-template.html'
       ? shell('<!--app-html-->')
       : shell('<header>menu</header><main><div class="container"><article class="page-blog"><section class="blog-list" aria-label="x"><p class="post-meta" role="status">Carregando</p></section></article></div></main>'),
   );
@@ -170,4 +175,53 @@ test('translation retries an overloaded model, then uses the reserve model', asy
   assert.equal(res.status, 200);
   assert.equal(data.usedModel, 'gemini-3.5-flash-lite');
   assert.deepEqual(calls, ['gemini-helium', 'gemini-helium', 'gemini-helium', 'gemini-3.5-flash-lite']);
+});
+
+test('sitemap usa as rotas geradas pelo build do frontend, com a foto', async () => {
+  const xml = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  assert.match(xml, /<loc>https:\/\/wescley\.dev\/projetos\/x<\/loc>\s*<lastmod>2026-12-20/);
+  assert.match(xml, /<loc>https:\/\/wescley\.dev\/en\/projects\/x<\/loc>/);
+  assert.match(xml, /xmlns:image="http:\/\/www\.google\.com\/schemas\/sitemap-image\/1\.1"/);
+  assert.match(xml, /<image:image><image:loc>https:\/\/wescley\.dev\/foto\.jpg<\/image:loc><\/image:image>/);
+});
+
+test('artigo leva o autor à página Sobre e declara as dimensões das imagens', async () => {
+  const uploads = path.join(dir, 'uploads');
+  fs.mkdirSync(uploads, { recursive: true });
+  // Only the header matters: a PNG signature followed by a 640x360 IHDR.
+  const png = Buffer.alloc(24);
+  Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(png);
+  png.writeUInt32BE(640, 16);
+  png.writeUInt32BE(360, 20);
+  fs.writeFileSync(path.join(uploads, 'dim.png'), png);
+  // JPEG: SOI, an APP0 to skip, then SOF0 with height 300 and width 500.
+  fs.writeFileSync(path.join(uploads, 'dim.jpg'), Buffer.from('ffd8ffe000040000ffc0000b08012c01f401011100', 'hex'));
+  // Same JPEG with EXIF orientation 6 (rotated 90 degrees): width and height swap on screen.
+  fs.writeFileSync(path.join(uploads, 'deitada.jpg'), Buffer.from(
+    'ffd8ffe1002245786966000049492a0008000000010012010300010000000600000000000000ffc0000b08012c01f401011100', 'hex'));
+  const webp = Buffer.alloc(30);
+  webp.write('RIFF', 0);
+  webp.write('WEBPVP8X', 8);
+  webp.writeUIntLE(799, 24, 3);
+  webp.writeUIntLE(449, 27, 3);
+  fs.writeFileSync(path.join(uploads, 'dim.webp'), webp);
+  const base = { description: 'd', readTime: '1 min', tags: [], datePublished: '2026-12-01' };
+  await publish({ ...base, slug: 'dim', title: 'Dim', sections: [
+    { image: { url: '/api/uploads/dim.png', alt: 'p' }, paragraphs: [] },
+    { image: { url: '/api/uploads/dim.jpg', alt: 'j' }, paragraphs: [] },
+    { image: { url: '/api/uploads/sumiu.png', alt: 's' }, paragraphs: [] },
+    { image: { url: '/api/uploads/deitada.jpg', alt: 'r' }, paragraphs: [] },
+    { image: { url: '/api/uploads/dim.webp', alt: 'w' }, paragraphs: [] },
+  ] });
+  await publish({ ...base, slug: 'dim-en', title: 'Dim', lang: 'en', sections: [] });
+  const page = await (await fetch(`${BASE}/blog/dim`)).text();
+  assert.match(page, /dim\.png\.webp" alt="p" width="640" height="360"/);
+  assert.match(page, /dim\.jpg\.webp" alt="j" width="500" height="300"/);
+  assert.match(page, /sumiu\.png\.webp" alt="s" loading="lazy"/);
+  assert.match(page, /deitada\.jpg\.webp" alt="r" width="300" height="500"/);
+  assert.match(page, /dim\.webp" alt="w" width="800" height="450"/);
+  assert.match(page, /Por <a href="\/sobre" rel="author">Wescley Júnior Gonçalves Navarro<\/a>/);
+  assert.match(await (await fetch(`${BASE}/en/blog/dim-en`)).text(), /By <a href="\/en\/about" rel="author">/);
+  const api = await (await fetch(`${BASE}/api/posts/dim?lang=pt-BR`)).json();
+  assert.deepEqual([api.sections[0].image.width, api.sections[0].image.height], [640, 360]);
 });

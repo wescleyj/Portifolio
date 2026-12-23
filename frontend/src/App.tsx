@@ -5,6 +5,7 @@ import { AlternateUrlProvider } from './config/i18n';
 import { HomePage } from './pages/HomePage';
 import { SobrePage } from './pages/SobrePage';
 import { ProjetosPage } from './pages/ProjetosPage';
+import { ProjectPage } from './pages/ProjectPage';
 import { BlogPage } from './pages/BlogPage';
 import { BlogPostPage } from './pages/BlogPostPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -22,12 +23,14 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/sobre" element={<SobrePage />} />
           <Route path="/projetos" element={<ProjetosPage />} />
+          <Route path="/projetos/:slug" element={<ProjectPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
           <Route path="/contato" element={<ContatoPage />} />
           <Route path="/en" element={<HomePage />} />
           <Route path="/en/about" element={<SobrePage />} />
           <Route path="/en/projects" element={<ProjetosPage />} />
+          <Route path="/en/projects/:slug" element={<ProjectPage />} />
           <Route path="/en/blog" element={<BlogPage />} />
           <Route path="/en/blog/:slug" element={<BlogPostPage />} />
           <Route path="/en/contact" element={<ContatoPage />} />

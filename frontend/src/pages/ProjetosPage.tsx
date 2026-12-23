@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
+import { caseStudyPath, findCaseStudy } from '../data/caseStudies';
 import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
 
 const PROJECT_FILTERS_PT = ['Todos', 'Python', 'Java', 'Linguagem C', 'React', 'Verilog', 'SQL'] as const;
@@ -56,9 +57,15 @@ export function ProjetosPage() {
 
       <section className="projects-grid" aria-label={isEn ? 'Project list' : 'Lista de projetos'}>
         {visibleProjects.map((project) => (
-          <article key={project.title} className="project-card compact">
+          <article key={project.slug} className="project-card compact">
             <div className="project-card-body">
-              <h2>{project.title}</h2>
+              <h2>
+                {findCaseStudy(project.slug) ? (
+                  <Link to={caseStudyPath(project.slug, isEn ? 'en' : 'pt-BR')}>{project.title}</Link>
+                ) : (
+                  project.title
+                )}
+              </h2>
               <p>{project.summary}</p>
               <ul className="tag-list" aria-label={isEn ? 'Technologies' : 'Tecnologias'}>
                 {project.stack.map((tech) => (
@@ -68,20 +75,27 @@ export function ProjetosPage() {
                 ))}
               </ul>
             </div>
-            <details className="project-case">
-              <summary>{isEn ? 'Case study' : 'Estudo de caso'}</summary>
-              <dl className="project-details">
-                <div>
-                  <dt>{isEn ? 'Problem solved' : 'Problema resolvido'}</dt>
-                  <dd>{project.problem}</dd>
-                </div>
-                <div>
-                  <dt>{isEn ? 'Architecture' : 'Arquitetura'}</dt>
-                  <dd>{project.architecture}</dd>
-                </div>
-              </dl>
-            </details>
+            {!findCaseStudy(project.slug) && (
+              <details className="project-case">
+                <summary>{isEn ? 'Case study' : 'Estudo de caso'}</summary>
+                <dl className="project-details">
+                  <div>
+                    <dt>{isEn ? 'Problem solved' : 'Problema resolvido'}</dt>
+                    <dd>{project.problem}</dd>
+                  </div>
+                  <div>
+                    <dt>{isEn ? 'Architecture' : 'Arquitetura'}</dt>
+                    <dd>{project.architecture}</dd>
+                  </div>
+                </dl>
+              </details>
+            )}
             <div className="project-links">
+              {findCaseStudy(project.slug) && (
+                <Link to={caseStudyPath(project.slug, isEn ? 'en' : 'pt-BR')}>
+                  {isEn ? 'Read the case study' : 'Ler o estudo de caso'}
+                </Link>
+              )}
               <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
                 {isEn ? 'Code on GitHub' : 'Código no GitHub'}
               </a>

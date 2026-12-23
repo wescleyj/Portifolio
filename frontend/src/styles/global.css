@@ -1613,3 +1613,15 @@ ul.tag-list {
     width: 128px;
   }
 }
+
+/* Project pages */
+.project-card.compact h2 a {
+  color: inherit;
+}
+
+.project-team {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 1rem 0 1.25rem;
+}

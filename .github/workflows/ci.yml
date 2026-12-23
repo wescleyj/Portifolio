@@ -33,6 +33,7 @@ jobs:
           npm ci
           npx tsc --noEmit -p .
           npm run build
+          npm test
 
       - name: Build container images
         run: docker compose build

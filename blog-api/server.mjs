@@ -21,7 +21,8 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a583';
 const SITE_URL = 'https://wescley.dev';
 
-const STATIC_ROUTE_PAIRS = [
+// Reserva para quando o frontend não responde; a lista completa vem do routes.json do build.
+const FALLBACK_ROUTES = [
   { pt: '/', en: '/en', lastmod: '2026-12-23', changefreq: 'weekly', priority: '1.0' },
   { pt: '/sobre', en: '/en/about', lastmod: '2026-12-23', changefreq: 'monthly', priority: '0.9' },
   { pt: '/projetos', en: '/en/projects', lastmod: '2026-12-23', changefreq: 'weekly', priority: '0.9' },
@@ -405,6 +406,91 @@ const WEBP_WIDTH = '1400';
 const webpJobs = new Map();
 
 /** Articles load this lighter copy. The original URL stays valid: other sites link to it. */
+async function getSiteRoutes() {
+  try {
+    const routes = JSON.parse(await getFrontendPage('/routes.json'));
+    if (Array.isArray(routes) && routes.length) return routes;
+  } catch {
+    // frontend fora do ar ou ainda sem routes.json
+  }
+  return FALLBACK_ROUTES;
+}
+
+const imageSizes = new Map();
+
+/** Largura e altura lidas do cabeçalho de PNG, JPEG, GIF ou WebP. */
+function readImageSize(buf) {
+  if (buf.length >= 24 && buf.toString('latin1', 1, 4) === 'PNG') {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length >= 10 && buf.toString('latin1', 0, 3) === 'GIF') {
+    return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  }
+  if (buf.length >= 30 && buf.toString('latin1', 8, 12) === 'WEBP') {
+    const chunk = buf.toString('latin1', 12, 16);
+    if (chunk === 'VP8X') return { width: buf.readUIntLE(24, 3) + 1, height: buf.readUIntLE(27, 3) + 1 };
+    if (chunk === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = buf.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let rotated = false;
+    for (let at = 2; at + 9 < buf.length && buf[at] === 0xff; at += 2 + buf.readUInt16BE(at + 2)) {
+      const marker = buf[at + 1];
+      // Fotos de celular podem estar deitadas no arquivo e em pé na tela (EXIF 5 a 8).
+      if (marker === 0xe1 && buf.toString('latin1', at + 4, at + 8) === 'Exif') {
+        rotated = exifOrientation(buf.subarray(at + 10, at + 2 + buf.readUInt16BE(at + 2))) >= 5;
+      }
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        const height = buf.readUInt16BE(at + 5);
+        const width = buf.readUInt16BE(at + 7);
+        return rotated ? { width: height, height: width } : { width, height };
+      }
+    }
+  }
+  return undefined;
+}
+
+function exifOrientation(tiff) {
+  if (tiff.length < 8) return 1;
+  const little = tiff.toString('latin1', 0, 2) === 'II';
+  const u16 = (at) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
+  const start = little ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
+  if (start + 2 > tiff.length) return 1;
+  for (let i = 0; i < u16(start); i++) {
+    const entry = start + 2 + i * 12;
+    if (entry + 10 > tiff.length) break;
+    if (u16(entry) === 0x0112) return u16(entry + 8);
+  }
+  return 1;
+}
+
+function uploadImageSize(url) {
+  const name = String(url || '').match(/^\/api\/uploads\/([a-zA-Z0-9._-]+)$/)?.[1];
+  if (!name) return undefined;
+  if (imageSizes.has(name)) return imageSizes.get(name);
+  try {
+    const size = readImageSize(fs.readFileSync(path.join(UPLOADS_DIR, name)));
+    if (size) imageSizes.set(name, size);
+    return size;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Cópia do artigo com as dimensões das imagens, para a página reservar o espaço. */
+function withImageSizes(post) {
+  return {
+    ...post,
+    sections: (post.sections || []).map((section) => {
+      const size = section.image && uploadImageSize(section.image.url?.trim());
+      return size ? { ...section, image: { ...section.image, ...size } } : section;
+    }),
+  };
+}
+
 function webpUrl(url) {
   return /^\/api\/uploads\/[a-zA-Z0-9._-]+\.(png|jpe?g)$/i.test(url) ? `${url}.webp` : url;
 }
@@ -599,7 +685,7 @@ function buildBlogPostBodyHtml(post, related) {
   const lead = String(post?.description || post?.excerpt || '');
 
   const metaParts = [
-    `<span>${isEn ? 'By Wescley Júnior Gonçalves Navarro' : 'Por Wescley Júnior Gonçalves Navarro'}</span>`,
+    `<span>${isEn ? 'By' : 'Por'} <a href="${isEn ? '/en/about' : '/sobre'}" rel="author">Wescley Júnior Gonçalves Navarro</a></span>`,
     ...(datePublished
       ? [`<span>·</span><time datetime="${escapeHtml(datePublished)}">${escapeHtml(datePublished)}</time>`]
       : []),
@@ -619,7 +705,7 @@ function buildBlogPostBodyHtml(post, related) {
       const headingHtml = section?.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
       const imageHtml =
         typeof section?.image?.url === 'string' && section.image.url.trim()
-          ? `<figure><img src="${escapeHtml(webpUrl(section.image.url.trim()))}" alt="${escapeHtml(section.image.alt || '')}" loading="lazy" /></figure>`
+          ? `<figure><img src="${escapeHtml(webpUrl(section.image.url.trim()))}" alt="${escapeHtml(section.image.alt || '')}"${section.image.width ? ` width="${section.image.width}" height="${section.image.height}"` : ''} loading="lazy" /></figure>`
           : '';
       const paragraphsHtml = Array.isArray(section?.paragraphs)
         ? section.paragraphs
@@ -658,17 +744,20 @@ function buildBlogPostBodyHtml(post, related) {
   ].join('');
 }
 
-function buildSitemapXml(posts) {
+function buildSitemapXml(posts, routes) {
   const renderXhtmlLinks = (ptUrl, enUrl) => [
     `    <xhtml:link rel="alternate" hreflang="pt-BR" href="${escapeXml(ptUrl)}" />`,
     `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enUrl)}" />`,
     `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(ptUrl)}" />`,
   ];
 
-  const staticBlocks = STATIC_ROUTE_PAIRS.flatMap((pair) => {
+  const staticBlocks = routes.flatMap((pair) => {
     const ptLoc = `${SITE_URL}${pair.pt}`;
     const enLoc = `${SITE_URL}${pair.en}`;
     const links = renderXhtmlLinks(ptLoc, enLoc);
+    const images = (pair.images || []).map(
+      (url) => `    <image:image><image:loc>${escapeXml(url)}</image:loc></image:image>`,
+    );
     return [ptLoc, enLoc].map((loc) => {
       // The blog index changes whenever an article does.
       const lastmod =
@@ -679,11 +768,10 @@ function buildSitemapXml(posts) {
               .reduce((a, b) => (b > a ? b : a), pair.lastmod)
           : pair.lastmod;
       return `  <url>
-    <loc>${escapeXml(loc)}</loc>
-    <lastmod>${escapeXml(lastmod)}</lastmod>
+    <loc>${escapeXml(loc)}</loc>${lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : ''}
     <changefreq>${pair.changefreq}</changefreq>
     <priority>${pair.priority}</priority>
-${links.join('\n')}
+${[...links, ...images].join('\n')}
   </url>`;
     });
   });
@@ -711,7 +799,8 @@ ${links.join('\n')}
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${[...staticBlocks, ...postBlocks].join('\n')}
 </urlset>
 `;
@@ -909,7 +998,7 @@ async function handleRequest(req, res) {
   const pathname = reqUrl.pathname;
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/sitemap.xml') {
-    const xml = buildSitemapXml(readPosts());
+    const xml = buildSitemapXml(readPosts(), await getSiteRoutes());
     res.writeHead(200, {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
@@ -974,9 +1063,10 @@ async function handleRequest(req, res) {
       const inShell = (content) =>
         shell.replace(/<article class="page-blog">[\s\S]*<\/article>/, () => content);
       const posts = readPosts();
-      const post = posts.find((p) => p.slug === slug && normalizeLang(p) === targetLang);
+      const found = posts.find((p) => p.slug === slug && normalizeLang(p) === targetLang);
 
-      if (post) {
+      if (found) {
+        const post = withImageSizes(found);
         const related = findRelatedPosts(posts, post);
         const data = {
           lang: targetLang,
@@ -1166,7 +1256,7 @@ async function handleRequest(req, res) {
     if (!post) return sendJson(res, 404, { error: 'Not found' });
     const sibling = findSiblingPost(posts, post);
     return sendJson(res, 200, {
-      ...post,
+      ...withImageSizes(post),
       lang: normalizeLang(post),
       alternateSlug: sibling?.slug,
       related: findRelatedPosts(posts, post),

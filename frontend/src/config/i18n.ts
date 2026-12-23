@@ -1,4 +1,5 @@
 import { createContext, createElement, useContext, useState, type ReactNode } from 'react';
+import { caseStudyPath, findCaseStudy } from '../data/caseStudies';
 
 export type Locale = 'pt-BR' | 'en';
 
@@ -30,6 +31,10 @@ export function getLocaleFromPath(pathname: string): Locale {
 
 export function getStaticRoutePair(pathname: string): RoutePair | undefined {
   const normalized = normalizePathname(pathname);
+  const slug = normalized.match(/^\/(?:projetos|en\/projects)\/([^/]+)$/)?.[1];
+  if (findCaseStudy(slug)) {
+    return { pt: caseStudyPath(slug!, 'pt-BR'), en: caseStudyPath(slug!, 'en') };
+  }
   return STATIC_ROUTE_PAIRS.find((pair) => pair.pt === normalized || pair.en === normalized);
 }
 
