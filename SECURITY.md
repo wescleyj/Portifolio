@@ -4,7 +4,7 @@
 Only the latest commit on the default branch receives security fixes.
 
 ## Reporting a vulnerability
-Please do not open a public issue. Use **[Report a vulnerability](https://github.com/wescleyj/Portifolio/security/advisories/new)** (private), or email **contato@wescley.dev**.
+Please do not open a public issue. Use **[Report a vulnerability](https://github.com/wescleyj/portfolio/security/advisories/new)** (private), or email **contato@wescley.dev**.
 
 Include the affected file or endpoint, steps to reproduce and the impact you observed.
 
