@@ -135,6 +135,7 @@ export function BlogPostPage() {
   const schema = buildBlogPostingJsonLd({
     headline: post.title,
     description: post.description,
+    image: new URL(post.sections.find((s) => s.image?.url)?.image?.url ?? '/og-image.png', SITE_URL).href,
     url,
     datePublished: post.datePublished,
     dateModified: post.dateModified,
@@ -230,6 +231,19 @@ export function BlogPostPage() {
             )}
           </section>
         ))}
+
+        {post.related && post.related.length > 0 && (
+          <nav className="related-posts" aria-labelledby="related-heading">
+            <h2 id="related-heading">{isEn ? 'Read next' : 'Leia também'}</h2>
+            <ul>
+              {post.related.map((item) => (
+                <li key={item.slug}>
+                  <Link to={`${blogBase}/${item.slug}`}>{item.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         <footer className="article-share">
           <span className="eyebrow" style={{ margin: 0 }}>

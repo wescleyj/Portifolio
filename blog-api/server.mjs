@@ -20,11 +20,11 @@ const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a5
 const SITE_URL = 'https://wescley.dev';
 
 const STATIC_ROUTE_PAIRS = [
-  { pt: '/', en: '/en', lastmod: '2026-12-14', changefreq: 'weekly', priority: '1.0' },
-  { pt: '/sobre', en: '/en/about', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.9' },
-  { pt: '/projetos', en: '/en/projects', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.9' },
+  { pt: '/', en: '/en', lastmod: '2026-12-23', changefreq: 'weekly', priority: '1.0' },
+  { pt: '/sobre', en: '/en/about', lastmod: '2026-12-23', changefreq: 'monthly', priority: '0.9' },
+  { pt: '/projetos', en: '/en/projects', lastmod: '2026-12-23', changefreq: 'weekly', priority: '0.9' },
   { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.8' },
-  { pt: '/contato', en: '/en/contact', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.8' },
+  { pt: '/contato', en: '/en/contact', lastmod: '2026-12-23', changefreq: 'monthly', priority: '0.8' },
 ];
 
 function normalizeLang(post) {
@@ -303,6 +303,44 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
+/** Same inline syntax as the site's RichText component; math stays as text until KaTeX loads. */
+function renderInlineHtml(text) {
+  const tokens =
+    /(\$\$[\s\S]+?\$\$|\$[^\n$]+?\$|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  // split() with a capture group puts the tokens at the odd positions.
+  return text
+    .split(tokens)
+    .map((part, i) => {
+      if (i % 2 === 0 || part.startsWith('$')) return escapeHtml(part);
+      if (part.startsWith('`')) return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
+      if (part.startsWith('**')) return `<strong>${escapeHtml(part.slice(2, -2))}</strong>`;
+      if (part.startsWith('*')) return `<em>${escapeHtml(part.slice(1, -1))}</em>`;
+      const [, label, url] = part.match(/^\[([^\]]+)\]\((.+)\)$/);
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+    })
+    .join('');
+}
+
+function renderParagraphHtml(text) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.every((l) => /^[-*]\s+/.test(l))) {
+    const items = lines.map((l) => `<li>${renderInlineHtml(l.replace(/^[-*]\s+/, ''))}</li>`);
+    return `<ul class="rich-list">${items.join('')}</ul>`;
+  }
+  return `<p>${renderInlineHtml(text)}</p>`;
+}
+
+/** Up to three posts in the same language, the ones sharing most tags first. */
+function findRelatedPosts(posts, post) {
+  const tags = new Set(post.tags || []);
+  const shared = (p) => (p.tags || []).filter((t) => tags.has(t)).length;
+  return posts
+    .filter((p) => p.slug !== post.slug && normalizeLang(p) === normalizeLang(post))
+    .sort((a, b) => shared(b) - shared(a))
+    .slice(0, 3)
+    .map(({ slug, title }) => ({ slug, title }));
+}
+
 /** Static pages built by the frontend, used as shells for server rendering. */
 async function getFrontendPage(pagePath) {
   const now = Date.now();
@@ -468,6 +506,7 @@ function buildBlogPostHeadTags(post, posts) {
     inLanguage: lang,
     headline: post.title,
     description,
+    image: ogImage,
     url: canonicalUrl,
     datePublished,
     dateModified,
@@ -489,7 +528,7 @@ function buildBlogPostHeadTags(post, posts) {
   return headTags.join('\n    ');
 }
 
-function buildBlogPostBodyHtml(post) {
+function buildBlogPostBodyHtml(post, related) {
   const isEn = normalizeLang(post) === 'en';
   const tags = Array.isArray(post?.tags)
     ? post.tags.filter((t) => typeof t === 'string' && t.trim())
@@ -522,7 +561,7 @@ function buildBlogPostBodyHtml(post) {
       const paragraphsHtml = Array.isArray(section?.paragraphs)
         ? section.paragraphs
             .filter((p) => typeof p === 'string' && p.trim())
-            .map((p) => `<p>${escapeHtml(p)}</p>`)
+            .map(renderParagraphHtml)
             .join('')
         : '';
       const codeHtml =
@@ -533,6 +572,13 @@ function buildBlogPostBodyHtml(post) {
     })
     .join('');
 
+  const relatedHtml =
+    related.length > 0
+      ? `<nav class="related-posts"><h2>${isEn ? 'Read next' : 'Leia também'}</h2><ul>${related
+          .map((p) => `<li><a href="${isEn ? '/en/blog' : '/blog'}/${encodeURIComponent(p.slug)}">${escapeHtml(p.title)}</a></li>`)
+          .join('')}</ul></nav>`
+      : '';
+
   return [
     `<article data-ssr-fallback="true" class="page-blog-post">`,
     `<nav class="back-nav" aria-label="${isEn ? 'Article navigation' : 'Navegação do artigo'}"><a href="${isEn ? '/en/blog' : '/blog'}">${isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</a></nav>`,
@@ -542,7 +588,9 @@ function buildBlogPostBodyHtml(post) {
     lead ? `<p class="lead">${escapeHtml(lead)}</p>` : '',
     tagsHtml,
     `</header>`,
-    `<div class="article-content">${sectionsHtml}</div>`,
+    // Stops Cloudflare from replacing e-mails in code samples with "[email protected]".
+    `<!--email_off--><div class="article-content">${sectionsHtml}</div><!--/email_off-->`,
+    relatedHtml,
     `</article>`,
   ].join('');
 }
@@ -558,15 +606,23 @@ function buildSitemapXml(posts) {
     const ptLoc = `${SITE_URL}${pair.pt}`;
     const enLoc = `${SITE_URL}${pair.en}`;
     const links = renderXhtmlLinks(ptLoc, enLoc);
-    return [ptLoc, enLoc].map(
-      (loc) => `  <url>
+    return [ptLoc, enLoc].map((loc) => {
+      // The blog index changes whenever an article does.
+      const lastmod =
+        pair.pt === '/blog'
+          ? posts
+              .filter((p) => normalizeLang(p) === (loc === enLoc ? 'en' : 'pt-BR'))
+              .map((p) => String(p.dateModified || p.datePublished || ''))
+              .reduce((a, b) => (b > a ? b : a), pair.lastmod)
+          : pair.lastmod;
+      return `  <url>
     <loc>${escapeXml(loc)}</loc>
-    <lastmod>${escapeXml(pair.lastmod)}</lastmod>
+    <lastmod>${escapeXml(lastmod)}</lastmod>
     <changefreq>${pair.changefreq}</changefreq>
     <priority>${pair.priority}</priority>
 ${links.join('\n')}
-  </url>`,
-    );
+  </url>`;
+    });
   });
 
   const postBlocks = posts.map((post) => {
@@ -849,13 +905,14 @@ async function handleRequest(req, res) {
       const post = posts.find((p) => p.slug === slug && normalizeLang(p) === targetLang);
 
       if (post) {
+        const related = findRelatedPosts(posts, post);
         const data = {
           lang: targetLang,
-          post: { ...post, lang: targetLang, alternateSlug: findSiblingPost(posts, post)?.slug },
+          post: { ...post, lang: targetLang, alternateSlug: findSiblingPost(posts, post)?.slug, related },
         };
         let html = template
           .replace('<!--app-head-->', () => buildBlogPostHeadTags(post, posts))
-          .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post)))
+          .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post, related)))
           .replace('</body>', () => `${initialDataScript(data)}</body>`);
         if (isEnRoute) {
           html = html.replace('<html lang="pt-BR">', '<html lang="en">');
@@ -1024,6 +1081,7 @@ async function handleRequest(req, res) {
       ...post,
       lang: normalizeLang(post),
       alternateSlug: sibling?.slug,
+      related: findRelatedPosts(posts, post),
     });
   }
 

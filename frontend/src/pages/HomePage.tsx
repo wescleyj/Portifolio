@@ -54,7 +54,7 @@ export function HomePage() {
           <h1>Wescley Júnior — Software Developer &amp; Computer Engineering</h1>
           <p className="lead">
             I am <strong>{ENTITY.name}</strong>, a{' '}
-            <strong>Computer Engineering student at UFCIMG (formerly CEFET-MG)</strong>, Software
+            <strong>Computer Engineering student at UFCI/MG (formerly CEFET-MG)</strong>, Software
             Development Intern at <strong>EloGroup</strong>, software developer (Python, Java, C,
             and web), and <strong>Project Director at Commit Jr.</strong>
           </p>
@@ -84,7 +84,7 @@ export function HomePage() {
               <h3>Software Engineering &amp; Systems</h3>
               <p>
                 Strong foundation in algorithms, data structures, and systems programming using
-                Java, Python, and C at UFCIMG (formerly CEFET-MG).
+                Java, Python, and C at UFCI/MG (formerly CEFET-MG).
               </p>
             </div>
             <div className="card">
@@ -108,7 +108,7 @@ export function HomePage() {
         <h1>Wescley Júnior — Desenvolvedor de Software &amp; Engenharia de Computação</h1>
         <p className="lead">
           Sou <strong>{ENTITY.name}</strong>, estudante de{' '}
-          <strong>Engenharia de Computação na UFCIMG (antigo CEFET-MG)</strong>, estagiário em
+          <strong>Engenharia de Computação na UFCI/MG (antigo CEFET-MG)</strong>, estagiário em
           desenvolvimento na <strong>EloGroup</strong>, desenvolvedor de software (Python, Java, C
           e web), e atuo como <strong>Diretor de Projetos na Commit Jr.</strong>
         </p>
@@ -137,7 +137,7 @@ export function HomePage() {
             <h3>Engenharia de Software &amp; Sistemas</h3>
             <p>
               Base sólida em algoritmos, estruturas de dados e programação de sistemas utilizando
-              Java, Python e Linguagem C na graduação da UFCIMG (antigo CEFET-MG).
+              Java, Python e Linguagem C na graduação da UFCI/MG (antigo CEFET-MG).
             </p>
           </div>
           <div className="card">

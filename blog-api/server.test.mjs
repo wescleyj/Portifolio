@@ -85,6 +85,30 @@ test('lista e artigo saem renderizados do servidor, sem corromper LaTeX nem abri
   assert.equal(data.post.title, post.title);
 });
 
+test('artigo sai do servidor com links, código, listas, relacionados e imagem no JSON-LD', async () => {
+  const base = { description: 'd', readTime: '1 min', tags: ['Sec'] };
+  await publish({ ...base, slug: 'outro', title: 'Outro artigo', datePublished: '2027-01-02', sections: [] });
+  await publish({
+    ...base, slug: 'inline', title: 'Inline', datePublished: '2027-01-01',
+    sections: [{
+      image: { url: '/api/uploads/a.png', alt: 'a' },
+      paragraphs: ['Veja o [PR **187**](https://x.dev/a?b=1&c=2), **forte** e `a@b.co <i>`.', '- um\n- *dois*', '[x](javascript:alert(1)) "><script>'],
+    }],
+  });
+  const page = await (await fetch(`${BASE}/blog/inline`)).text();
+  const article = page.match(/<article[\s\S]*<\/article>/)[0];
+  assert.ok(article.includes('href="https://x.dev/a?b=1&amp;c=2"'));
+  assert.ok(article.includes('<strong>forte</strong> e <code>a@b.co &lt;i&gt;</code>'));
+  assert.ok(article.includes('<ul class="rich-list"><li>um</li><li><em>dois</em></li></ul>'));
+  assert.ok(!article.includes('href="javascript') && !article.includes('<script>'));
+  assert.ok(article.includes('<!--email_off-->'));
+  assert.match(article, /Leia também<\/h2><ul><li><a href="\/blog\/outro">/);
+  assert.match(page, /"image":"https:\/\/wescley\.dev\/api\/uploads\/a\.png"/);
+
+  const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  assert.match(sitemap, /<loc>https:\/\/wescley\.dev\/blog<\/loc>\s*<lastmod>2027-01-02/);
+});
+
 test('formulário de contato recusa corpo grande demais', async () => {
   const res = await fetch(`${BASE}/api/contact`, {
     method: 'POST',

@@ -12,7 +12,7 @@
   <text x="212" y="146" font-family="monospace" font-size="22" font-weight="600" fill="#52525b" letter-spacing="3">WESCLEY.DEV</text>
   <text x="108" y="255" font-family="system-ui, -apple-system, sans-serif" font-size="56" font-weight="700" fill="#09090b">Wescley Júnior</text>
   <text x="108" y="325" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="600" fill="#09090b">Gonçalves Navarro</text>
-  <text x="108" y="395" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#52525b">Engenharia de Computação · UFCIMG (antigo CEFET-MG)</text>
+  <text x="108" y="395" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#52525b">Engenharia de Computação · UFCI/MG (antigo CEFET-MG)</text>
   <text x="108" y="438" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#52525b">Estagiário em Dev @ EloGroup · Diretor de Projetos @ Commit Jr.</text>
   <line x1="108" y1="486" x2="1092" y2="486" stroke="#e4e4e7" stroke-width="2" />
   <text x="108" y="528" font-family="monospace" font-size="20" fill="#09090b">Python · Django REST · Java · C · TypeScript · React · Docker · Blog Técnico</text>

@@ -50,6 +50,11 @@ export function ContatoPage() {
               {isEn ? 'Lattes CV — Lattes Platform (CNPq)' : 'Currículo Lattes — Plataforma Lattes (CNPq)'}
             </a>
           </li>
+          <li>
+            <a href={ENTITY.socialProfiles.devto} target="_blank" rel="noopener noreferrer me">
+              {isEn ? 'DEV Community — Technical articles' : 'DEV Community — Artigos técnicos em inglês'}
+            </a>
+          </li>
         </ul>
       </section>
     </article>
