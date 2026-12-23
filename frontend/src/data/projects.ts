@@ -51,12 +51,12 @@ export const PROJECTS_PT: ProjectItem[] = [
     slug: 'visao-robo-c',
     title: 'Autonomous Robot Vision (C)',
     summary:
-      'Sistema de processamento de imagens em Linguagem C para navegação autônoma de robô, utilizando algoritmos de pattern matching (DFA/KMP).',
+      'Sistema de processamento de imagens em Linguagem C para navegação autônoma de robô, que reconhece a pista com autômatos finitos determinísticos (DFA).',
     problem:
-      'Analisar geometria de pista e detectar obstáculos físicos com baixo overhead computacional em sistemas embarcados/baixo nível.',
+      'Reconhecer a pista, estimar o formato e detectar obstáculos a partir de linhas de pixels.',
     architecture:
-      'Implementação em C puro com autômatos finitos determinísticos (DFA) e algoritmo Knuth-Morris-Pratt (KMP) para reconhecimento de padrões.',
-    stack: ['Linguagem C', 'Visão Computacional', 'DFA', 'KMP', 'Algoritmos'],
+      'Implementação em C puro com listas encadeadas e autômatos finitos determinísticos (DFA).',
+    stack: ['Linguagem C', 'Autômatos', 'DFA', 'Algoritmos'],
     repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
   },
   {
@@ -127,12 +127,12 @@ export const PROJECTS_EN: ProjectItem[] = [
     slug: 'visao-robo-c',
     title: 'Autonomous Robot Vision (C)',
     summary:
-      'Image processing system in C for autonomous robot navigation using pattern matching algorithms (DFA/KMP).',
+      'Image processing system in C for autonomous robot navigation that recognizes the track with deterministic finite automata (DFA).',
     problem:
-      'Analyzing track geometry and detecting physical obstacles with minimal computational overhead on embedded/low-level systems.',
+      'Recognizing the track, estimating its shape and detecting obstacles from rows of pixels.',
     architecture:
-      'Pure C implementation using Deterministic Finite Automata (DFA) and Knuth-Morris-Pratt (KMP) for pattern recognition.',
-    stack: ['C Language', 'Computer Vision', 'DFA', 'KMP', 'Algorithms'],
+      'Pure C implementation with linked lists and Deterministic Finite Automata (DFA).',
+    stack: ['C Language', 'Automata', 'DFA', 'Algorithms'],
     repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
   },
   {

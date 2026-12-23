@@ -1,6 +1,6 @@
 {
   "/": {
-    "hash": "079cc4ce2b542d35",
+    "hash": "f599f08ac071e1ab",
     "lastmod": "2026-12-23"
   },
   "/sobre": {
@@ -8,7 +8,7 @@
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "ef050d7def0ba34b",
+    "hash": "3fb7b45c1b7857bc",
     "lastmod": "2026-12-23"
   },
   "/blog": {
@@ -20,15 +20,19 @@
     "lastmod": "2026-12-23"
   },
   "/projetos/lumiere": {
-    "hash": "ad4e87f261b4e69b",
+    "hash": "912da395d8177de4",
     "lastmod": "2026-12-23"
   },
   "/projetos/rede-social-django": {
-    "hash": "ce2e8ed4ceabb6f0",
+    "hash": "49430a5062499adb",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/visao-robo-c": {
+    "hash": "220e521f1b8caa36",
     "lastmod": "2026-12-23"
   },
   "/projetos/wescley-dev": {
-    "hash": "1b60fbc631637a6d",
+    "hash": "6d36ce04b4420a5e",
     "lastmod": "2026-12-23"
   }
 }
