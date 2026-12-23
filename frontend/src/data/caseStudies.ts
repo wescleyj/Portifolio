@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { Locale } from '../config/i18n';
+import { PROJECTS_PT } from './projects';
 
 export interface CaseSection {
   heading: string;
@@ -28,7 +29,10 @@ export interface CaseStudy {
 // Cada arquivo em case-studies/ vira uma página: não há lista para atualizar.
 const modules = import.meta.glob<CaseStudy>('./case-studies/*.ts', { eager: true, import: 'default' });
 
-export const CASE_STUDIES: CaseStudy[] = Object.values(modules);
+const position = (study: CaseStudy) => PROJECTS_PT.findIndex((p) => p.slug === study.slug);
+
+/** Na mesma ordem da lista de projetos. */
+export const CASE_STUDIES: CaseStudy[] = Object.values(modules).sort((a, b) => position(a) - position(b));
 
 export function findCaseStudy(slug: string | undefined): CaseStudy | undefined {
   return CASE_STUDIES.find((study) => study.slug === slug);

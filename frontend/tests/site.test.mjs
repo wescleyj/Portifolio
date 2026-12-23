@@ -130,3 +130,11 @@ test('cada estudo de caso tem páginas completas nos dois idiomas', () => {
     }
   }
 });
+
+test('"Outros projetos" segue a mesma ordem da lista de projetos', () => {
+  const order = [...pages.get('/projetos').matchAll(/href="(\/projetos\/[^"]+)"/g)].map((m) => m[1]);
+  const current = '/projetos/lumiere';
+  const nav = pages.get(current).split('id="other-projects"')[1].split('</nav>')[0];
+  const others = [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(others, [...new Set(order)].filter((route) => route !== current));
+});
