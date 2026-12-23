@@ -7,9 +7,15 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: npm
     directory: /frontend
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     patterns: ["*"]
     multi-ecosystem-group: weekly
   - package-ecosystem: github-actions
     directory: /
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     patterns: ["*"]
     multi-ecosystem-group: weekly
