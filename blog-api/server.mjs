@@ -451,6 +451,13 @@ function initialDataScript(data) {
   return `<script type="application/json" id="initial-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
+/** Mesmo formato que o navegador usa (formatDate). */
+function longDate(isoDate, isEn) {
+  const date = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString(isEn ? 'en-US' : 'pt-BR', { dateStyle: 'medium', timeZone: 'UTC' });
+}
+
 function buildPostListHtml(posts, isEn) {
   if (posts.length === 0) {
     return `<div class="post-card"><p>${isEn ? 'No articles published in English yet.' : 'Nenhum artigo publicado ainda.'}</p></div>`;
@@ -459,7 +466,11 @@ function buildPostListHtml(posts, isEn) {
   return posts
     .map((post) => {
       const href = `${base}/${encodeURIComponent(post.slug)}`;
-      return `<article class="post-card"><h2><a href="${escapeHtml(href)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt || post.description || '')}</p></article>`;
+      const date = String(post.datePublished || '').slice(0, 10);
+      const meta = date
+        ? `<div class="post-meta"><time datetime="${escapeHtml(date)}">${escapeHtml(longDate(date, isEn))}</time></div>`
+        : '';
+      return `<article class="post-card">${meta}<h2><a href="${escapeHtml(href)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt || post.description || '')}</p></article>`;
     })
     .join('');
 }

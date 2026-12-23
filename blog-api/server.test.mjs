@@ -392,3 +392,10 @@ test('ETag muda quando o artigo muda; 404 não vira 304', async () => {
   assert.equal(after.status, 200);
   assert.equal((await fetch(`${BASE}/blog/nao-existe`, { headers: { 'If-None-Match': '*' } })).status, 404);
 });
+
+test('listagem do blog mostra a data de cada artigo já no HTML do servidor', async () => {
+  const html = await (await fetch(`${BASE}/blog`)).text();
+  const cards = html.match(/<article class="post-card">[\s\S]*?<\/article>/g);
+  assert.ok(cards?.length);
+  for (const card of cards) assert.match(card, /<time datetime="\d{4}-\d{2}-\d{2}">\d{1,2} de \S+\.? de \d{4}<\/time>/);
+});

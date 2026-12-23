@@ -296,3 +296,7 @@ test('páginas indexáveis permitem prévia grande de imagem', () => {
     }
   }
 });
+
+test('página 404 leva para a home, os projetos e o blog', () => {
+  for (const href of ['/', '/projetos', '/blog']) assert.ok(read('404.html').includes(`<a href="${href}" class="btn`), href);
+});
