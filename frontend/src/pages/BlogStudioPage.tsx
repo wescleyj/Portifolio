@@ -16,11 +16,12 @@ import {
 const GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
 const DEFAULT_GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-helium',
 ];
+const RETIRED_GEMINI_MODEL = /^gemini-(1\.|2\.)/;
 
 type BlockType = 'heading' | 'paragraph' | 'code' | 'image';
 
@@ -295,7 +296,8 @@ export function BlogStudioPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
-    const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE);
+    const stored = localStorage.getItem(GEMINI_MODEL_STORAGE);
+    const savedModel = stored && !RETIRED_GEMINI_MODEL.test(stored) ? stored : null;
     if (savedKey) setGeminiApiKey(savedKey);
     if (savedModel) setGeminiModel(savedModel);
 
@@ -619,7 +621,9 @@ export function BlogStudioPage() {
       });
       setBothValidated(false);
       setReviewOpen(true);
-      setStatusMsg('Tradução concluída (1 requisição ao Gemini). Revise e dê check nas 2 versões para publicar.');
+      setStatusMsg(
+        `Tradução concluída com ${translated.usedModel ?? 'Gemini'}. Revise e dê check nas 2 versões para publicar.`,
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Erro ao traduzir artigo com Google AI Studio.',
@@ -795,7 +799,7 @@ export function BlogStudioPage() {
               type="text"
               value={geminiModel}
               onChange={(e) => handleSaveAiConfig(geminiApiKey, e.target.value)}
-              placeholder="Ex: gemini-2.5-flash"
+              placeholder="Ex: gemini-3.8-flash"
             />
           </div>
         </div>

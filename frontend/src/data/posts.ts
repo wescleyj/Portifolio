@@ -46,6 +46,7 @@ export interface TranslationPostInput {
 }
 
 export interface TranslatedPostOutput {
+  usedModel?: string;
   slug: string;
   title: string;
   seoTitle?: string;
