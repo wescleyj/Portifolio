@@ -28,6 +28,7 @@ export const ENTITY = {
   shortName: 'Wescley Júnior',
   alternateName: ['Wescley Júnior', 'Wescley Navarro', 'Wescley Dev'],
   url: SITE_URL,
+  image: `${SITE_URL}/wescley-junior.jpg`,
   jobTitle: 'Desenvolvedor de Software',
   description:
     'Estudante de Engenharia de Computação na UFCI/MG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
@@ -181,6 +182,7 @@ export function buildProfilePageJsonLd(lang: Locale = 'pt-BR') {
       name: ENTITY.name,
       alternateName: [...ENTITY.alternateName],
       url: isEn ? `${SITE_URL}/en` : ENTITY.url,
+      image: ENTITY.image,
       jobTitle: isEn ? 'Software Developer & Computer Engineering Student' : ENTITY.jobTitle,
       description: isEn
         ? 'Computer Engineering student at UFCI/MG (formerly CEFET-MG), Software Development Intern at EloGroup, software developer (Java, Python, C, TypeScript, React), and Project Director at Commit Jr.'
