@@ -85,9 +85,9 @@ export const ENTITY = {
 
 export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
-    title: 'Wescley Júnior — Desenvolvedor de Software',
+    title: 'Wescley Júnior — Desenvolvedor de Software Full Stack',
     description:
-      'Portfólio de Wescley Júnior, desenvolvedor de software (Python, Java, C, React, TypeScript). Eng. de Computação UFCI/MG e EloGroup.',
+      'Portfólio de Wescley Júnior, desenvolvedor de software em Python, Java, C, React e TypeScript. Veja projetos, artigos e contato.',
     canonical: `${SITE_URL}/`,
     ogType: 'profile',
   },
@@ -99,7 +99,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
     ogType: 'profile',
   },
   '/projetos': {
-    title: 'Projetos de Software — Wescley Júnior',
+    title: 'Projetos de Software em Python, Java e C — Wescley Júnior',
     description:
       'Projetos de desenvolvimento de software de Wescley Júnior em Python, Django REST, React, Java, C, SQL e Verilog com estudos de caso.',
     canonical: `${SITE_URL}/projetos`,
@@ -108,12 +108,12 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/blog': {
     title: 'Blog Técnico — Wescley Júnior | Software e Segurança',
     description:
-      'Artigos técnicos sobre segurança, engenharia de software, arquitetura web, Python, Java, C e computação por Wescley Júnior.',
+      'Artigos técnicos sobre segurança, engenharia de software, desenvolvimento web, código aberto e IA na programação, escritos por Wescley Júnior.',
     canonical: `${SITE_URL}/blog`,
     ogType: 'website',
   },
   '/contato': {
-    title: 'Contato — Wescley Júnior',
+    title: 'Contato — Wescley Júnior | Desenvolvedor de Software',
     description:
       'Entre em contato com o desenvolvedor Wescley Júnior pelo formulário direto ou pelos perfis oficiais: GitHub, LinkedIn e Currículo Lattes.',
     canonical: `${SITE_URL}/contato`,
@@ -122,19 +122,19 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/en': {
     title: 'Wescley Júnior — Software Developer & Computer Engineering',
     description:
-      'Portfolio of Wescley Júnior, Software Developer (Python, Java, C, React, TypeScript), Computer Engineering at UFCI/MG (formerly CEFET-MG) and Intern at EloGroup.',
+      'Portfolio of Wescley Júnior, Software Developer (Python, Java, C, React, TypeScript), and Computer Engineering student at UFCI/MG in Brazil.',
     canonical: `${SITE_URL}/en`,
     ogType: 'profile',
   },
   '/en/about': {
-    title: 'About Wescley Júnior — Software Developer | UFCI/MG & EloGroup',
+    title: 'About Wescley Júnior — Software Developer | UFCI/MG',
     description:
-      'About Wescley Júnior Gonçalves Navarro: Computer Engineering at UFCI/MG (formerly CEFET-MG), Software Development Intern at EloGroup, Project Director at Commit Jr.',
+      'About Wescley Júnior Gonçalves Navarro: Computer Engineering at UFCI/MG, Software Development Intern at EloGroup and Project Director at Commit Jr.',
     canonical: `${SITE_URL}/en/about`,
     ogType: 'profile',
   },
   '/en/projects': {
-    title: 'Software Projects — Wescley Júnior | Portfolio & Case Studies',
+    title: 'Software Projects & Case Studies — Wescley Júnior',
     description:
       'Software engineering projects by Wescley Júnior in Python, Django REST, React, TypeScript, Java, C, SQL, and Verilog with technical case studies.',
     canonical: `${SITE_URL}/en/projects`,
@@ -143,12 +143,12 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/en/blog': {
     title: 'Tech Blog — Wescley Júnior | Software Engineering & Systems',
     description:
-      'Technical articles on software engineering, web architecture, SEO/GEO, Python, Java, C, and Computer Engineering by Wescley Júnior.',
+      'Technical articles on software engineering, application security, web development, open source, and AI-assisted coding by Wescley Júnior.',
     canonical: `${SITE_URL}/en/blog`,
     ogType: 'website',
   },
   '/en/contact': {
-    title: 'Contact — Wescley Júnior | Software Developer',
+    title: 'Contact Wescley Júnior — Software Developer in Brazil',
     description:
       'Get in touch with Software Developer Wescley Júnior via direct contact form or official profiles: GitHub, LinkedIn, and Lattes CV.',
     canonical: `${SITE_URL}/en/contact`,

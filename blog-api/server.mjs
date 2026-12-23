@@ -332,14 +332,14 @@ function renderParagraphHtml(text) {
   return `<p>${renderInlineHtml(text)}</p>`;
 }
 
-/** Up to three posts in the same language, the ones sharing most tags first. */
+/** Up to four posts in the same language, the ones sharing most tags first. */
 function findRelatedPosts(posts, post) {
   const tags = new Set(post.tags || []);
   const shared = (p) => (p.tags || []).filter((t) => tags.has(t)).length;
   return posts
     .filter((p) => p.slug !== post.slug && normalizeLang(p) === normalizeLang(post))
     .sort((a, b) => shared(b) - shared(a))
-    .slice(0, 3)
+    .slice(0, 4)
     .map(({ slug, title }) => ({ slug, title }));
 }
 
@@ -594,6 +594,7 @@ function buildBlogPostBodyHtml(post, related) {
     : [];
   const sections = Array.isArray(post?.sections) ? post.sections : [];
   const datePublished = String(post?.datePublished || '');
+  const dateModified = String(post?.dateModified || '');
   const readTime = String(post?.readTime || '');
   const lead = String(post?.description || post?.excerpt || '');
 
@@ -601,6 +602,9 @@ function buildBlogPostBodyHtml(post, related) {
     `<span>${isEn ? 'By Wescley Júnior Gonçalves Navarro' : 'Por Wescley Júnior Gonçalves Navarro'}</span>`,
     ...(datePublished
       ? [`<span>·</span><time datetime="${escapeHtml(datePublished)}">${escapeHtml(datePublished)}</time>`]
+      : []),
+    ...(dateModified > datePublished
+      ? [`<span>·</span><span>${isEn ? 'Updated' : 'Atualizado em'} <time datetime="${escapeHtml(dateModified)}">${escapeHtml(dateModified)}</time></span>`]
       : []),
     ...(readTime ? [`<span>·</span><span>${escapeHtml(readTime)}</span>`] : []),
   ].join('');

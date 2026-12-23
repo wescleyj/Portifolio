@@ -179,6 +179,15 @@ export function BlogPostPage() {
           <span>·</span>
           <time dateTime={post.datePublished}>{formatDate(post.datePublished, locale)}</time>
           <span>·</span>
+          {post.dateModified && post.dateModified > post.datePublished && (
+            <>
+              <span>
+                {isEn ? 'Updated ' : 'Atualizado em '}
+                <time dateTime={post.dateModified}>{formatDate(post.dateModified, locale)}</time>
+              </span>
+              <span>·</span>
+            </>
+          )}
           <span>{post.readTime}</span>
         </div>
         <h1>{post.title}</h1>

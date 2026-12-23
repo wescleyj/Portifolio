@@ -11,7 +11,7 @@ export function ContatoPage() {
   return (
     <article className="page-contato">
       <header className="page-header">
-        <h1>{isEn ? 'Contact' : 'Contato'}</h1>
+        <h1>{isEn ? 'Contact Wescley Júnior' : 'Contato com Wescley Júnior'}</h1>
         <p className="lead">
           {isEn ? (
             <>
@@ -24,6 +24,11 @@ export function ContatoPage() {
               <strong>contato@wescley.dev</strong>) ou pelos meus canais oficiais.
             </>
           )}
+        </p>
+        <p>
+          {isEn
+            ? 'Get in touch about software projects, internships and job opportunities, open source collaboration, or questions about an article.'
+            : 'Fale comigo sobre projetos de software, estágios e vagas, colaboração em código aberto ou dúvidas sobre algum artigo.'}
         </p>
       </header>
 
@@ -52,7 +57,7 @@ export function ContatoPage() {
           </li>
           <li>
             <a href={ENTITY.socialProfiles.devto} target="_blank" rel="noopener noreferrer me">
-              {isEn ? 'DEV Community — Technical articles' : 'DEV Community — Artigos técnicos em inglês'}
+              {isEn ? 'DEV Community — Technical articles' : 'DEV Community — Artigos técnicos'}
             </a>
           </li>
         </ul>
