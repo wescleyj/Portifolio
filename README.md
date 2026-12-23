@@ -53,10 +53,11 @@ Para criar a página de um projeto:
 2. Crie `frontend/src/data/case-studies/<slug>.ts` com o texto em português e inglês.
 3. Rode `npm run lastmod` e faça commit do `content-dates.json`.
 
-Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste falha enquanto a data do sitemap estiver desatualizada.
+Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste falha enquanto a data do sitemap estiver desatualizada. A data é por idioma: mudar só o texto em inglês muda só a URL em inglês.
 
 ```bash
 node --test blog-api/server.test.mjs
+node --test .github/scripts/indexnow-diff.test.mjs
 cd frontend && npm run build && npm test
 ```
 
@@ -65,7 +66,7 @@ cd frontend && npm run build && npm test
 Todo `push` na branch `main` executa:
 1. Job `build`: instala dependências e valida `npm run build` (client + SSR + `prerender.mjs`).
 2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml@main`), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portifolio` com `origin/main` e reconstrói os containers.
-3. Job `indexnow`: aguarda `https://wescley.dev/en` responder HTTP 200 e submete as rotas ao IndexNow.
+3. Job `indexnow`: espera a versão nova aparecer e envia só o que foi criado, mudou ou saiu do sitemap. Para reenviar tudo, rode o workflow manualmente com `indexnow_full`.
 
 ### Secrets necessários no GitHub (`Settings > Secrets and variables > Actions`)
 
