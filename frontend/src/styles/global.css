@@ -105,6 +105,7 @@ a:hover {
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.02em;
+  font-variant-ligatures: none;
 }
 
 .main-nav {
@@ -1476,8 +1477,11 @@ ul.tag-list {
   margin: 0.5rem 0 0;
 }
 
-.projects-grid {
-  align-items: start;
+/* Cards do mesmo tamanho; os links ficam alinhados no rodapé. Em uma coluna, cada um segue o conteúdo. */
+@media (min-width: 700px) {
+  .projects-grid {
+    grid-auto-rows: 1fr;
+  }
 }
 
 /* Home: profiles next to the calls to action, then the work itself */
