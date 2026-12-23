@@ -168,13 +168,15 @@ export async function publishPost(post: BlogPost): Promise<BlogPost> {
 export async function publishPostPair(
   pt: BlogPost,
   en: BlogPost,
+  /** Par que está sendo editado; sem ele o servidor trata como artigo novo. */
+  editing?: string,
 ): Promise<{ pt: BlogPost; en: BlogPost }> {
   const res = await studioFetch('/api/studio/posts/pair', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ pt, en }),
+    body: JSON.stringify({ pt, en, editing }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

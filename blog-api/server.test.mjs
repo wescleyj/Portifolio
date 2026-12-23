@@ -245,7 +245,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 const json = async (url) => (await fetch(BASE + url)).json();
 const text = async (url) => (await fetch(BASE + url)).text();
 const postPair = async (pt, en) => {
-  const res = await fetch(`${BASE}/api/studio/posts/pair`, { method: 'POST', headers: asOwner, body: JSON.stringify({ pt, en }) });
+  const res = await fetch(`${BASE}/api/studio/posts/pair`, { method: 'POST', headers: asOwner, body: JSON.stringify({ pt, en, editing: pt.translationKey }) });
   assert.equal(res.status, 200);
   await settle();
   return res.json();
@@ -332,4 +332,41 @@ test('artigo sem data não ganha data inventada; JSON da API fica fora da busca'
 test('artigo em inglês anuncia o RSS em inglês', async () => {
   const source = fs.readFileSync(new URL('./server.mjs', import.meta.url), 'utf-8');
   assert.match(source, /en\/rss\.xml/);
+});
+
+// `editing` diz qual artigo está sendo editado; sem ele, a publicação é um artigo novo.
+const sendPair = async (pt, en, editing) => {
+  const res = await fetch(`${BASE}/api/studio/posts/pair`, { method: 'POST', headers: asOwner, body: JSON.stringify({ pt, en, editing }) });
+  await settle();
+  return res;
+};
+const both = (slug, extra = {}) => [draft(slug, { translationKey: slug, ...extra }), draft(`${slug}-en`, { translationKey: slug, ...extra })];
+
+test('artigo novo com o endereço de outro é recusado e o antigo fica intacto', async () => {
+  assert.equal((await sendPair(...both('guardado'))).status, 200);
+  pings.length = 0;
+  const res = await sendPair(...both('guardado', { title: 'Outro texto' }));
+  assert.equal(res.status, 409);
+  assert.match((await res.json()).error, /guardado/);
+  assert.equal((await json('/api/posts/guardado?lang=pt-BR')).title, 'Título guardado');
+  assert.equal((await publish({ slug: 'guardado', title: 'Intruso', sections: [] })).status, 409);
+  assert.deepEqual(pings, []);
+});
+
+test('editar o próprio artigo continua permitido, mas não pode tomar o endereço de outro', async () => {
+  assert.equal((await sendPair(...both('meu'))).status, 200);
+  assert.equal((await sendPair(...both('meu', { title: 'Revisado' }), 'meu')).status, 200);
+  const [pt, en] = both('meu');
+  assert.equal((await sendPair(pt, { ...en, slug: 'guardado-en' }, 'meu')).status, 409);
+  assert.equal((await json('/api/posts/guardado-en?lang=en')).translationKey, 'guardado');
+});
+
+test('tradução criada depois ganha a data do dia em que foi publicada', async () => {
+  await publish(draft('so-pt', { translationKey: 'so-pt' }));
+  const [pt, en] = both('so-pt');
+  // O Studio antigo mandava a data do texto em português.
+  const saved = await (await sendPair(pt, { ...en, datePublished: pt.datePublished }, 'so-pt')).json();
+  assert.equal(saved.pt.datePublished, '2026-01-10');
+  assert.equal(saved.en.datePublished, today());
+  assert.equal(saved.en.dateModified, undefined);
 });

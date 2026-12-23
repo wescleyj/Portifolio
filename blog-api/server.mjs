@@ -277,19 +277,38 @@ function findPrevious(posts, post) {
   );
 }
 
+const keyOf = (post) => post.translationKey || post.slug;
+
+/**
+ * Outro artigo que já usa este endereço (ou este par) e seria substituído.
+ * `editing` é o par que o Studio está editando; em artigo novo ele não vem.
+ */
+function findConflict(posts, post, editing) {
+  return posts.find(
+    (p) =>
+      keyOf(p) !== editing &&
+      ((p.slug === post.slug && normalizeLang(p) === post.lang) || keyOf(p) === keyOf(post)),
+  );
+}
+
+const conflictError = (post) => ({
+  error: `Já existe outro artigo em ${postPath(post)} ("${post.title}"). Nada foi salvo: mude o título ou o endereço, ou abra esse artigo na lista para editá-lo.`,
+});
+
 /**
  * As datas e os endereços antigos são decididos aqui, não no navegador:
  * a data de atualização só muda quando o conteúdo muda.
  */
-function applyHistory(post, previous) {
+function applyHistory(post, previous, lateTranslation = false) {
   const today = todayInBrazil();
   const next = { ...post };
   delete next.dateModified;
   delete next.previousSlugs;
   // O navegador calcula "hoje" em UTC, que à noite no Brasil já é amanhã.
   const utcToday = new Date().toISOString().slice(0, 10);
-  next.datePublished =
-    previous?.datePublished || (!post.datePublished || post.datePublished === utcToday ? today : post.datePublished);
+  // Tradução feita depois: a data é a dela, não a do texto original.
+  const fallback = lateTranslation || !post.datePublished || post.datePublished === utcToday ? today : post.datePublished;
+  next.datePublished = previous?.datePublished || fallback;
   const changed = !previous || !isDeepStrictEqual(contentOf(post), contentOf(previous));
   const dateModified = previous && changed ? today : previous?.dateModified;
   if (dateModified && dateModified > next.datePublished) next.dateModified = dateModified;
@@ -1354,8 +1373,15 @@ async function handleRequest(req, res) {
         { ...pt, lang: 'pt-BR', translationKey },
         { ...en, lang: 'en', translationKey },
       ];
+      for (const draft of drafts) {
+        const taken = findConflict(existing, draft, body.editing);
+        if (taken) return sendJson(res, 409, conflictError(taken));
+      }
       const previous = drafts.map((draft) => findPrevious(existing, draft));
-      const results = drafts.map((draft, i) => applyHistory(draft, previous[i]));
+      const results = drafts.map((draft, i) => {
+        const hasSibling = existing.some((p) => keyOf(p) === translationKey && normalizeLang(p) !== draft.lang);
+        return applyHistory(draft, previous[i], !previous[i] && hasSibling);
+      });
       const [ptPost, enPost] = results.map((result) => result.post);
 
       const filtered = existing.filter((p) => {
@@ -1384,10 +1410,14 @@ async function handleRequest(req, res) {
         return sendJson(res, 400, { error: 'Invalid post payload' });
       }
       const lang = normalizeLang(post);
-      const draft = { ...post, lang, translationKey: post.translationKey || post.slug };
+      const { editing, ...fields } = post;
+      const draft = { ...fields, lang, translationKey: post.translationKey || post.slug };
       const existing = readPosts();
+      const taken = findConflict(existing, draft, editing);
+      if (taken) return sendJson(res, 409, conflictError(taken));
       const previous = findPrevious(existing, draft);
-      const result = applyHistory(draft, previous);
+      const hasSibling = existing.some((p) => keyOf(p) === draft.translationKey && normalizeLang(p) !== lang);
+      const result = applyHistory(draft, previous, !previous && hasSibling);
       const normalizedPost = result.post;
       const posts = existing.filter(
         (p) => p !== previous && !(p.slug === normalizedPost.slug && normalizeLang(p) === lang),
