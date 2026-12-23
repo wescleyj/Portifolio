@@ -1629,3 +1629,71 @@ ul.tag-list {
   color: var(--text-muted);
   margin: 1rem 0 1.25rem;
 }
+
+@media (max-width: 560px) {
+  .cookie-banner {
+    padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .cookie-inner {
+    gap: 0.4rem;
+  }
+
+  .cookie-copy p {
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .cookie-actions .btn {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .hero h1 {
+    font-size: 1.65rem;
+  }
+}
+
+/* Alvos de toque com pelo menos 24px (WCAG 2.2). */
+.a11y-btn,
+.lang-switcher a,
+.page-toc a,
+.studio-nav a,
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  min-width: 24px;
+}
+
+.page-toc,
+.studio-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.92rem;
+}
+
+.page-toc .eyebrow {
+  margin: 0;
+}
+
+.assistant-ai summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 24px;
+}
+
+.assistant-ai > div {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+  justify-items: start;
+}
+
+.assistant-ai .assistant-qa-form {
+  justify-self: stretch;
+}

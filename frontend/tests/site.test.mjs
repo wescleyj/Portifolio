@@ -264,3 +264,26 @@ test('o logo não usa ligaduras', () => {
   const css = fs.readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf-8');
   assert.match(css.match(/^\.brand-mark \{[^}]*\}/m)[0], /font-variant-ligatures:\s*none/);
 });
+
+const source = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf-8');
+
+// Comando de voz: quem diz o que vê ("A+") precisa acionar o botão.
+test('o nome acessível dos botões começa pelo texto visível', () => {
+  for (const [route, html] of pages) {
+    for (const [, attrs, text] of html.matchAll(/<button([^>]*class="a11y-btn[^"]*"[^>]*)>([\s\S]*?)<\/button>/g)) {
+      const label = attrs.match(/aria-label="([^"]*)"/)?.[1];
+      const shown = text.replaceAll('<!-- -->', '');
+      if (label) assert.ok(label.startsWith(shown), `${route}: "${label}" não começa por "${shown}"`);
+    }
+  }
+});
+
+test('o Studio confirma antes de apagar e guarda o rascunho', () => {
+  const studio = source('pages/BlogStudioPage.tsx');
+  assert.match(studio.match(/function handleDeletePost[\s\S]*?deletePostApi/)[0], /window\.confirm/);
+  assert.match(studio, /localStorage\.setItem\(DRAFT_KEY/);
+});
+
+test('botões e idiomas têm alvo de toque de 24px', () => {
+  assert.match(source('styles/global.css'), /\.a11y-btn,\s*\.lang-switcher a,[^{]*\{[^}]*min-height: 24px/);
+});

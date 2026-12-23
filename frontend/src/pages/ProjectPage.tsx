@@ -26,7 +26,7 @@ export function ProjectPage() {
   return (
     <article className="page-project">
       <nav className="back-nav" aria-label={isEn ? 'Project navigation' : 'Navegação do projeto'}>
-        <Link to={listPath}>{isEn ? '← All projects' : '← Todos os projetos'}</Link>
+        <Link to={listPath} className="back-link">{isEn ? '← All projects' : '← Todos os projetos'}</Link>
       </nav>
 
       <header className="page-header">

@@ -159,7 +159,7 @@ export function BlogPostPage() {
       />
 
       <nav className="back-nav" aria-label={isEn ? 'Article navigation' : 'Navegação do artigo'}>
-        <Link to={blogBase}>{isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</Link>
+        <Link to={blogBase} className="back-link">{isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</Link>
       </nav>
 
       <header className="page-header">
