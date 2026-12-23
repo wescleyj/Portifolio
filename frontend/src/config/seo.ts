@@ -391,7 +391,7 @@ const ENTITIES: Record<string, string> = { '&amp;': '&', '&#x27;': "'", '&quot;'
 /** O texto que o visitante lê, para o dado estruturado não citar o que não está na tela. */
 function visibleText(html: string): string {
   return html
-    .replace(/<!--.*?-->/g, '')
+    .replaceAll('<!-- -->', '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(amp|#x27|quot|lt|gt);/g, (entity) => ENTITIES[entity])
     .replace(/\s+/g, ' ')

@@ -17,7 +17,15 @@ const decode = (text) =>
   text.replaceAll('&#x27;', "'").replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 /** O texto que o visitante lê no <body>. */
 const visibleText = (html) =>
-  decode(html.match(/<body[\s\S]*<\/body>/)[0].replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' '))
+  decode(
+    html
+      .match(/<body[\s\S]*<\/body>/)[0]
+      .split(/<\/script>/i)
+      .map((part) => part.split(/<script/i)[0])
+      .join(' ')
+      .replaceAll('<!-- -->', '')
+      .replace(/<[^>]+>/g, ' '),
+  )
     .replace(/\s+/g, ' ')
     .toLowerCase();
 

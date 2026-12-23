@@ -11,7 +11,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
  * Atributo técnico (classe, loading, fetchpriority) e nome de bundle não contam.
  */
 export function contentHash(html) {
-    const main = (html.match(/<main[\s\S]*<\/main>/)?.[0] ?? '').replace(/<!--.*?-->/g, '');
+    // O React separa textos vizinhos com "<!-- -->"; é o único comentário que ele gera aqui.
+  const main = (html.match(/<main[\s\S]*<\/main>/)?.[0] ?? '').replaceAll('<!-- -->', '');
   const parts = [
       html.match(/<title>.*?<\/title>/s)?.[0],
       html.match(/<meta name="description"[^>]*>/)?.[0],
