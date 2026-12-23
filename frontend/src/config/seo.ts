@@ -28,7 +28,7 @@ export const ENTITY = {
   shortName: 'Wescley Júnior',
   alternateName: ['Wescley Júnior', 'Wescley Navarro', 'Wescley Dev'],
   url: SITE_URL,
-  image: `${SITE_URL}/wescley-junior.jpg`,
+  image: `${SITE_URL}/wescley-junior-goncalves-navarro.jpg`,
   jobTitle: 'Desenvolvedor de Software',
   description:
     'Estudante de Engenharia de Computação na UFCI/MG (antigo CEFET-MG), estagiário em desenvolvimento na EloGroup, desenvolvedor de software (Java, Python, C, TypeScript e desenvolvimento web) e Diretor de Projetos na Commit Jr.',
