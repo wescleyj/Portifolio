@@ -43,8 +43,8 @@ export const PROJECTS_PT: ProjectItem[] = [
     problem:
       'Modelar e integrar um banco de dados relacional consistente com uma interface web para catálogo, usuários e gerenciamento de mídia.',
     architecture:
-      'Aplicação web em JavaScript integrada a banco de dados relacional com modelagem SQL normalizada.',
-    stack: ['JavaScript', 'SQL', 'Banco de Dados Relacional', 'Web'],
+      'PostgreSQL com gatilhos em PL/pgSQL, API REST em Node.js + Express e frontend em React.',
+    stack: ['PostgreSQL', 'SQL', 'Node.js', 'React', 'JavaScript'],
     repoUrl: 'https://github.com/wescleyj/Lumiere',
   },
   {
@@ -119,8 +119,8 @@ export const PROJECTS_EN: ProjectItem[] = [
     problem:
       'Modeling and integrating a consistent relational database with a web interface for catalog, users, and media management.',
     architecture:
-      'JavaScript web application integrated with a normalized SQL relational database.',
-    stack: ['JavaScript', 'SQL', 'Relational Database', 'Web'],
+      'PostgreSQL with PL/pgSQL triggers, a Node.js + Express REST API and a React frontend.',
+    stack: ['PostgreSQL', 'SQL', 'Node.js', 'React', 'JavaScript'],
     repoUrl: 'https://github.com/wescleyj/Lumiere',
   },
   {

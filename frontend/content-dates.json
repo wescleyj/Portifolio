@@ -1,6 +1,6 @@
 {
   "/": {
-    "hash": "66d5a470afd8a63f",
+    "hash": "079cc4ce2b542d35",
     "lastmod": "2026-12-23"
   },
   "/sobre": {
@@ -8,7 +8,7 @@
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "17fb2c2aa4440f0e",
+    "hash": "ef050d7def0ba34b",
     "lastmod": "2026-12-23"
   },
   "/blog": {
@@ -19,12 +19,16 @@
     "hash": "c5c2729eef29b149",
     "lastmod": "2026-12-23"
   },
+  "/projetos/lumiere": {
+    "hash": "ad4e87f261b4e69b",
+    "lastmod": "2026-12-23"
+  },
   "/projetos/rede-social-django": {
-    "hash": "6b50c1c2b0e8e788",
+    "hash": "ce2e8ed4ceabb6f0",
     "lastmod": "2026-12-23"
   },
   "/projetos/wescley-dev": {
-    "hash": "852ecbb30820d699",
+    "hash": "1b60fbc631637a6d",
     "lastmod": "2026-12-23"
   }
 }
