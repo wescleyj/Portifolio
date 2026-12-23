@@ -1,4 +1,6 @@
-# Portfólio — Wescley Júnior (`wescley.dev`)
+# Portfólio — Wescley Júnior
+
+**Site:** [wescley.dev](https://wescley.dev) · **Blog:** [wescley.dev/blog](https://wescley.dev/blog)
 
 Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, estruturado com React (Vite + TypeScript + SSG) para entrega de HTML estático pré-renderizado, SEO de Entidade (`Schema.org` JSON-LD) e GEO (`robots.txt` e `llms.txt`).
 
