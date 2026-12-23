@@ -436,7 +436,7 @@ export function renderHeadTags(pathname: string, bodyHtml: string): string {
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
     `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
-    `<meta name="robots" content="index, follow" />`,
+    `<meta name="robots" content="index, follow, max-image-preview:large" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonical)}" />`,
     ...(routePair
       ? [
