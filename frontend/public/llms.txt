@@ -15,4 +15,4 @@
 - [LinkedIn](https://www.linkedin.com/in/wescleyj/): Trajetória profissional e acadêmica.
 - [GitHub](https://github.com/wescleyj): Código-fonte, projetos open source e contribuições.
 - [Currículo Lattes](https://lattes.cnpq.br/4256258086457675): Produção acadêmica, formação e trajetória científica (CNPq).
-- [DEV Community](https://dev.to/wescley_jr): Artigos técnicos em inglês.
+- [DEV Community](https://dev.to/wescleyj): Artigos técnicos em inglês.
