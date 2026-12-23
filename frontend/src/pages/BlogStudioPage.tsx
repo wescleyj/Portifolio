@@ -280,6 +280,7 @@ export function BlogStudioPage() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<{ id: string; message: string } | null>(null);
   const [dropzoneActive, setDropzoneActive] = useState(false);
 
   const [geminiApiKey, setGeminiApiKey] = useState('');
@@ -441,6 +442,7 @@ export function BlogStudioPage() {
 
   async function handleImageUpload(blockId: string, file: File, currentAlt?: string) {
     setUploadingId(blockId);
+    setUploadError(null);
     setStatusMsg(null);
     try {
       const url = await uploadImageApi(file);
@@ -450,7 +452,9 @@ export function BlogStudioPage() {
       });
       setStatusMsg('Imagem enviada para o servidor com sucesso.');
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Erro ao enviar imagem.');
+      // Shown next to the button: the status line at the end of the form is off screen.
+      const message = err instanceof Error ? err.message : 'Erro ao enviar imagem.';
+      setUploadError({ id: blockId, message });
     } finally {
       setUploadingId(null);
     }
@@ -1347,6 +1351,11 @@ export function BlogStudioPage() {
                           }}
                         />
                       </label>
+                      {uploadError?.id === block.id && (
+                        <p className="form-status error" role="alert">
+                          Não foi possível enviar: {uploadError.message}
+                        </p>
+                      )}
                       {block.value && (
                         <img
                           src={block.value}
