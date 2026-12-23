@@ -231,3 +231,8 @@ export async function uploadImageApi(file: File): Promise<string> {
   const data = (await res.json()) as { url: string };
   return data.url;
 }
+
+/** blog-api serves a lighter WebP copy of each uploaded PNG or JPEG at "<url>.webp". */
+export function webpUrl(url: string): string {
+  return /^\/api\/uploads\/[a-zA-Z0-9._-]+\.(png|jpe?g)$/i.test(url) ? `${url}.webp` : url;
+}

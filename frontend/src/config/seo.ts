@@ -275,6 +275,37 @@ export function buildContactPageJsonLd(lang: Locale = 'pt-BR') {
   };
 }
 
+const BREADCRUMB_LABELS: Record<string, string> = {
+  '/sobre': 'Sobre',
+  '/projetos': 'Projetos',
+  '/blog': 'Blog',
+  '/contato': 'Contato',
+  '/en/about': 'About',
+  '/en/projects': 'Projects',
+  '/en/blog': 'Blog',
+  '/en/contact': 'Contact',
+};
+
+/** Home > page. The home pages have no trail. */
+function buildBreadcrumbJsonLd(path: string): object | null {
+  const name = BREADCRUMB_LABELS[path];
+  if (!name) return null;
+  const isEn = path.startsWith('/en/');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: isEn ? 'Home' : 'Início',
+        item: isEn ? `${SITE_URL}/en` : `${SITE_URL}/`,
+      },
+      { '@type': 'ListItem', position: 2, name, item: `${SITE_URL}${path}` },
+    ],
+  };
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -351,8 +382,9 @@ export function renderHeadTags(pathname: string): string {
     '/en/contact': () => buildContactPageJsonLd('en'),
   };
   const jsonLdBuilder = routeJsonLdMap[normalized];
-  if (jsonLdBuilder) {
-    const jsonLd = JSON.stringify(jsonLdBuilder()).replace(/<\//g, '<\\/');
+  const schemas = [jsonLdBuilder?.(), buildBreadcrumbJsonLd(normalized)].filter(Boolean);
+  for (const schema of schemas) {
+    const jsonLd = JSON.stringify(schema).replace(/<\//g, '<\\/');
     tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
   }
 

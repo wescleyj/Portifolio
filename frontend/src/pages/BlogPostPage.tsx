@@ -5,7 +5,7 @@ import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
 import { formatDate, getLocaleFromPath, useAlternateUrl } from '../config/i18n';
 import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
-import { BlogPost, fetchPostBySlug, readInitialData } from '../data/posts';
+import { BlogPost, fetchPostBySlug, readInitialData, webpUrl } from '../data/posts';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -225,7 +225,7 @@ export function BlogPostPage() {
             {section.code && <CodeBlock code={section.code} locale={locale} />}
             {section.image && (
               <figure className="article-figure">
-                <img src={section.image.url} alt={section.image.alt} loading="lazy" />
+                <img src={webpUrl(section.image.url)} alt={section.image.alt} loading="lazy" />
                 {section.image.alt && <figcaption>{section.image.alt}</figcaption>}
               </figure>
             )}

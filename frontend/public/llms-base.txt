@@ -1,0 +1,37 @@
+# Wescley Júnior Gonçalves Navarro
+
+> Site oficial de Wescley Júnior Gonçalves Navarro (Wescley Júnior), estudante de Engenharia de Computação na UFCI/MG (antigo CEFET-MG), estagiário em desenvolvimento de software na EloGroup e Diretor de Projetos na Commit Jr. Official website of Wescley Júnior, a Brazilian software developer and Computer Engineering student.
+
+## Perguntas frequentes
+
+### Quem é Wescley Júnior?
+Wescley Júnior Gonçalves Navarro é um desenvolvedor de software brasileiro. Estuda Engenharia de Computação na UFCI/MG (antigo CEFET-MG), é estagiário em desenvolvimento na EloGroup e Diretor de Projetos na Commit Jr., empresa júnior de computação.
+
+### Com quais tecnologias Wescley Júnior trabalha?
+Python (Django REST Framework), Java, C, TypeScript, JavaScript, React, SQL, Docker, Linux, WordPress e Verilog.
+
+### Sobre o que Wescley Júnior escreve?
+Segurança de aplicações, desenvolvimento web, código aberto e uso de IA na programação, em português e inglês.
+
+### Who is Wescley Júnior?
+Wescley Júnior Gonçalves Navarro is a Brazilian software developer, Computer Engineering student at UFCI/MG (formerly CEFET-MG), Software Development Intern at EloGroup, and Project Director at Commit Jr. Topics covered on the blog: application security, web development, open source, and AI-assisted coding.
+
+## Páginas
+- [Página inicial](https://wescley.dev/): apresentação e projetos em destaque.
+- [Sobre](https://wescley.dev/sobre): formação, experiência e habilidades técnicas.
+- [Projetos](https://wescley.dev/projetos): estudos de caso, arquitetura e repositórios.
+- [Blog](https://wescley.dev/blog): artigos técnicos em português.
+- [Contato](https://wescley.dev/contato): formulário e canais oficiais.
+
+## Pages in English
+- [Home](https://wescley.dev/en)
+- [About](https://wescley.dev/en/about)
+- [Projects](https://wescley.dev/en/projects)
+- [Blog](https://wescley.dev/en/blog)
+- [Contact](https://wescley.dev/en/contact)
+
+## Perfis oficiais
+- [LinkedIn](https://www.linkedin.com/in/wescleyj/)
+- [GitHub](https://github.com/wescleyj)
+- [Currículo Lattes](https://lattes.cnpq.br/4256258086457675)
+- [DEV Community](https://dev.to/wescleyj)
