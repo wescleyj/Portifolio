@@ -86,7 +86,7 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
             className="a11y-btn"
             onClick={() => stepFont(-1)}
             disabled={fontScale === FONT_STEPS[0]}
-            aria-label={isEn ? 'Decrease font size' : 'Diminuir tamanho da fonte'}
+            aria-label={isEn ? 'A- decrease font size' : 'A- diminuir tamanho da fonte'}
           >
             A-
           </button>
@@ -94,7 +94,7 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
             type="button"
             className="a11y-btn"
             onClick={() => setFontScale(100)}
-            aria-label={isEn ? 'Reset font size' : 'Restaurar tamanho padrão da fonte'}
+            aria-label={isEn ? `A (${fontScale}%) reset font size` : `A (${fontScale}%) restaurar tamanho padrão da fonte`}
           >
             A ({fontScale}%)
           </button>
@@ -103,7 +103,7 @@ export function AccessibilityBar({ locale = 'pt-BR' }: { locale?: Locale }) {
             className="a11y-btn"
             onClick={() => stepFont(1)}
             disabled={fontScale === FONT_STEPS[FONT_STEPS.length - 1]}
-            aria-label={isEn ? 'Increase font size' : 'Aumentar tamanho da fonte'}
+            aria-label={isEn ? 'A+ increase font size' : 'A+ aumentar tamanho da fonte'}
           >
             A+
           </button>

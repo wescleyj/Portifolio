@@ -15,6 +15,13 @@ export function SobrePage() {
           <h1>About {ENTITY.name}</h1>
         </header>
 
+        <nav className="page-toc" aria-label="On this page">
+          <span className="eyebrow">On this page</span>
+          <a href="#bio-heading">Biography</a>
+          <a href="#formacao-heading">Education and stack</a>
+          <a href="#timeline-heading">Timeline</a>
+        </nav>
+
         <section className="prose" aria-labelledby="bio-heading">
           <h2 id="bio-heading">Biography</h2>
           <p>
@@ -133,6 +140,13 @@ export function SobrePage() {
         <ProfilePhoto priority />
         <h1>Sobre {ENTITY.name}</h1>
       </header>
+
+      <nav className="page-toc" aria-label="Nesta página">
+        <span className="eyebrow">Nesta página</span>
+        <a href="#bio-heading">Biografia</a>
+        <a href="#formacao-heading">Formação e stack</a>
+        <a href="#timeline-heading">Linha do tempo</a>
+      </nav>
 
       <section className="prose" aria-labelledby="bio-heading">
         <h2 id="bio-heading">Biografia</h2>

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { SITE_URL } from '../config/seo';
 import {
@@ -13,6 +13,7 @@ import {
   checkStudioAccess,
 } from '../data/posts';
 
+const DRAFT_KEY = 'wj_studio_draft';
 const GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
 const DEFAULT_GEMINI_MODELS = [
@@ -293,6 +294,67 @@ export function BlogStudioPage() {
   const [exportAbsoluteUrls, setExportAbsoluteUrls] = useState(false);
   const [copiedExport, setCopiedExport] = useState(false);
 
+  // Rascunho: o que foi digitado fica neste navegador até ser publicado ou descartado.
+  const snapshot = JSON.stringify({
+    editingSlug, translationKey, title, seoTitle, description, seoDescription, tagsInput, rawText, blocks, enDraft,
+  });
+  const cleanSnapshot = useRef(snapshot);
+  const lastLoad = useRef(0);
+  const [loadId, setLoadId] = useState(0);
+  const [restored, setRestored] = useState(false);
+  const dirty = restored && loadId === lastLoad.current && snapshot !== cleanSnapshot.current;
+
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (d && Array.isArray(d.blocks)) {
+        setEditingSlug(d.editingSlug ?? null);
+        setTranslationKey(d.translationKey ?? null);
+        setTitle(d.title ?? '');
+        setSeoTitle(d.seoTitle ?? '');
+        setDescription(d.description ?? '');
+        setSeoDescription(d.seoDescription ?? '');
+        setTagsInput(d.tagsInput ?? '');
+        setRawText(d.rawText ?? '');
+        setBlocks(d.blocks);
+        setEnDraft(d.enDraft ?? null);
+        setStatusMsg('Rascunho não publicado recuperado.');
+      }
+    } catch {
+      // Sem armazenamento disponível: segue com o editor vazio.
+    }
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      if (loadId !== lastLoad.current) {
+        lastLoad.current = loadId;
+        cleanSnapshot.current = snapshot;
+        localStorage.removeItem(DRAFT_KEY);
+      } else if (snapshot !== cleanSnapshot.current) {
+        localStorage.setItem(DRAFT_KEY, snapshot);
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      // Sem armazenamento disponível: o aviso ao sair continua valendo.
+    }
+  }, [snapshot, loadId, restored]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  /** O editor passa a mostrar o que está salvo: não há rascunho a guardar. */
+  const markClean = () => setLoadId((n) => n + 1);
+  const mayDiscard = () =>
+    !dirty || window.confirm('Há alterações não publicadas. Descartar e continuar?');
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
@@ -361,9 +423,11 @@ export function BlogStudioPage() {
     setBothValidated(false);
     setStatusMsg(null);
     setErrorMsg(null);
+    markClean();
   }
 
   function handleEditPost(post: BlogPost) {
+    if (!mayDiscard()) return;
     const tKey = post.translationKey || post.slug;
     const ptPost =
       (post.lang ?? 'pt-BR') === 'pt-BR'
@@ -399,10 +463,13 @@ export function BlogStudioPage() {
     setBothValidated(false);
     setStatusMsg(null);
     setErrorMsg(null);
+    markClean();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleDeletePost(slug: string) {
+    const name = posts.find((p) => p.slug === slug)?.title ?? slug;
+    if (!window.confirm(`Apagar "${name}" em português e inglês? Não dá para desfazer.`)) return;
     try {
       await deletePostApi(slug);
       const updated = await fetchPosts(undefined, true);
@@ -714,6 +781,7 @@ export function BlogStudioPage() {
       setEditingSlug(ptPost.slug);
       setTranslationKey(sharedKey);
       setReviewOpen(false);
+      markClean();
       setStatusMsg(
         `Artigo publicado em PT-BR (/blog/${ptPost.slug}) e EN (/en/blog/${enPost.slug})!`,
       );
@@ -755,6 +823,10 @@ export function BlogStudioPage() {
           Crie, edite ou apague artigos diretamente no servidor. Todos os posts publicados ficam
           visíveis publicamente para qualquer visitante.
         </p>
+        <nav aria-label="Seções do Studio" className="studio-nav">
+          <a href="#escrever">Escrever</a>
+          <a href="#publicados">Publicados ({ptPosts.length})</a>
+        </nav>
       </header>
 
       <section className="prose" aria-labelledby="ai-config-heading">
@@ -809,7 +881,7 @@ export function BlogStudioPage() {
         </div>
       </section>
 
-      <form onSubmit={handleStartReview}>
+      <form id="escrever" onSubmit={handleStartReview}>
         <div
           className="filter-pills"
           role="tablist"
@@ -995,7 +1067,7 @@ export function BlogStudioPage() {
                       </div>
 
                       {block.type === 'heading' && (
-                        <input
+                        <input aria-label={`Conteúdo do bloco (${block.type})`}
                           type="text"
                           className="search-input"
                           value={block.value}
@@ -1003,7 +1075,7 @@ export function BlogStudioPage() {
                         />
                       )}
                       {block.type === 'paragraph' && (
-                        <textarea
+                        <textarea aria-label={`Conteúdo do bloco (${block.type})`}
                           rows={4}
                           className="search-input"
                           value={block.value}
@@ -1011,7 +1083,7 @@ export function BlogStudioPage() {
                         />
                       )}
                       {block.type === 'code' && (
-                        <textarea
+                        <textarea aria-label={`Conteúdo do bloco (${block.type})`}
                           rows={5}
                           className="search-input"
                           style={{ fontFamily: 'var(--font-mono)' }}
@@ -1021,14 +1093,14 @@ export function BlogStudioPage() {
                       )}
                       {block.type === 'image' && (
                         <div className="form-grid">
-                          <input
+                          <input aria-label="Endereço da imagem"
                             type="text"
                             className="search-input"
                             placeholder="Image URL"
                             value={block.value}
                             onChange={(e) => updateEnBlock(block.id, { value: e.target.value })}
                           />
-                          <input
+                          <input aria-label="Descrição da imagem (texto alternativo)"
                             type="text"
                             className="search-input"
                             placeholder="Alt text (EN)"
@@ -1083,7 +1155,7 @@ export function BlogStudioPage() {
           <div className="form-grid" style={{ marginTop: '1rem' }}>
             <div className="form-field">
               <label htmlFor="post-seo-title">
-                Título SEO (seo_title) — {seoTitle.trim().length}/60 chars
+                Título SEO (seo_title) — {seoTitle.trim().length} caracteres (sugestão: até 60)
               </label>
               <input
                 id="post-seo-title"
@@ -1095,7 +1167,7 @@ export function BlogStudioPage() {
             </div>
             <div className="form-field">
               <label htmlFor="post-seo-desc">
-                Descrição SEO (seo_description) — {seoDescription.trim().length}/155 chars
+                Descrição SEO (seo_description) — {seoDescription.trim().length} caracteres (sugestão: até 155)
               </label>
               <input
                 id="post-seo-desc"
@@ -1116,7 +1188,7 @@ export function BlogStudioPage() {
             imagem viram blocos de imagem.
           </p>
           <div className="form-field" style={{ marginTop: '0.75rem' }}>
-            <textarea
+            <textarea aria-label="Texto corrido para auto-formatar"
               rows={8}
               className="search-input"
               placeholder={'Introdução\n\nPrimeiro parágrafo do artigo...\n\n```ts\nconsole.log("exemplo");\n```'}
@@ -1273,7 +1345,7 @@ export function BlogStudioPage() {
                 </div>
 
                 {block.type === 'heading' && (
-                  <input
+                  <input aria-label={`Conteúdo do bloco (${block.type})`}
                     type="text"
                     className="search-input"
                     placeholder="Título da seção..."
@@ -1283,7 +1355,7 @@ export function BlogStudioPage() {
                 )}
 
                 {block.type === 'paragraph' && (
-                  <textarea
+                  <textarea aria-label={`Conteúdo do bloco (${block.type})`}
                     rows={4}
                     className="search-input"
                     placeholder="Texto do parágrafo..."
@@ -1293,7 +1365,7 @@ export function BlogStudioPage() {
                 )}
 
                 {block.type === 'code' && (
-                  <textarea
+                  <textarea aria-label={`Conteúdo do bloco (${block.type})`}
                     rows={5}
                     className="search-input"
                     style={{ fontFamily: 'var(--font-mono)' }}
@@ -1327,14 +1399,14 @@ export function BlogStudioPage() {
                     }}
                   >
                     <div className="form-grid">
-                      <input
+                      <input aria-label="Endereço da imagem"
                         type="text"
                         className="search-input"
                         placeholder="URL da imagem ou arraste/envie um arquivo abaixo"
                         value={block.value}
                         onChange={(e) => updateBlock(block.id, { value: e.target.value })}
                       />
-                      <input
+                      <input aria-label="Descrição da imagem (texto alternativo)"
                         type="text"
                         className="search-input"
                         placeholder="Legenda / Alt text"
@@ -1436,14 +1508,21 @@ export function BlogStudioPage() {
                 ? 'Revisar e Validar (PT-BR + EN)'
                 : 'Traduzir e Revisar (PT-BR + EN)'}
           </button>
+          {dirty && !editingSlug && (
+            <button type="button" className="btn btn-secondary" onClick={() => mayDiscard() && resetEditor()}>
+              Descartar rascunho
+            </button>
+          )}
           {editingSlug && (
-            <button type="button" className="btn btn-secondary" onClick={resetEditor}>
+            <button type="button" className="btn btn-secondary" onClick={() => mayDiscard() && resetEditor()}>
               Novo artigo
             </button>
           )}
-          <Link to={`/blog/${computedSlug}`} className="btn btn-secondary">
-            Ver no blog ↗
-          </Link>
+          {editingSlug && (
+            <Link to={`/blog/${editingSlug}`} target="_blank" rel="noopener" className="btn btn-secondary">
+              Ver no blog ↗
+            </Link>
+          )}
         </div>
 
         {errorMsg && (
@@ -1613,7 +1692,7 @@ export function BlogStudioPage() {
                         #{idx + 1} · {b.type.toUpperCase()}
                       </div>
                       {b.type === 'heading' && (
-                        <input
+                        <input aria-label={`Conteúdo do bloco (${b.type})`}
                           type="text"
                           className="search-input"
                           value={b.value}
@@ -1626,7 +1705,7 @@ export function BlogStudioPage() {
                         />
                       )}
                       {b.type === 'paragraph' && (
-                        <textarea
+                        <textarea aria-label={`Conteúdo do bloco (${b.type})`}
                           rows={4}
                           className="search-input"
                           value={b.value}
@@ -1645,7 +1724,7 @@ export function BlogStudioPage() {
                       )}
                       {b.type === 'image' && (
                         <div style={{ display: 'grid', gap: '0.5rem' }}>
-                          <input
+                          <input aria-label="Descrição da imagem (texto alternativo)"
                             type="text"
                             className="search-input"
                             placeholder="Image alt text (EN)"
@@ -1701,7 +1780,7 @@ export function BlogStudioPage() {
       )}
 
       <section className="prose" style={{ marginTop: '3rem' }}>
-        <h2>Artigos Publicados ({ptPosts.length})</h2>
+        <h2 id="publicados">Artigos Publicados ({ptPosts.length})</h2>
         <div className="studio-block-list">
           {ptPosts.map((post) => {
             const tKey = post.translationKey || post.slug;

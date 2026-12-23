@@ -392,6 +392,11 @@ export function ArticleAssistant({
           </select>
         </div>
 
+      </div>
+
+      <details className="assistant-ai">
+        <summary>{isEn ? 'Summary and questions with AI' : 'Resumo e perguntas com IA'}</summary>
+        <div>
         <button
           type="button"
           className="btn btn-primary"
@@ -406,12 +411,11 @@ export function ArticleAssistant({
               ? '✦ Summarize with AI'
               : '✦ Resumir com IA'}
         </button>
-      </div>
-
       <form className="assistant-qa-form" onSubmit={handleAskQuestion}>
         <input
           type="text"
           className="search-input"
+          aria-label={isEn ? 'Ask about this article' : 'Pergunte sobre este artigo'}
           placeholder={
             isEn ? 'Ask something about this article...' : 'Pergunte algo sobre este artigo...'
           }
@@ -428,6 +432,8 @@ export function ArticleAssistant({
           ? 'Summaries and answers send this article and your question to Pollinations, an external AI service.'
           : 'O resumo e as perguntas enviam este artigo e a sua pergunta ao Pollinations, um serviço externo de IA.'}
       </p>
+        </div>
+      </details>
 
       {aiOutput && (
         <div className="assistant-output" aria-live="polite">
