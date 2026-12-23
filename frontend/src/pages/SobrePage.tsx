@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
+import { ProfilePhoto } from '../components/ProfilePhoto';
 import { ENTITY } from '../config/seo';
 
 export function SobrePage() {
@@ -10,6 +11,7 @@ export function SobrePage() {
     return (
       <article className="page-sobre">
         <header className="page-header">
+          <ProfilePhoto priority />
           <h1>About {ENTITY.name}</h1>
         </header>
 
@@ -128,6 +130,7 @@ export function SobrePage() {
   return (
     <article className="page-sobre">
       <header className="page-header">
+        <ProfilePhoto priority />
         <h1>Sobre {ENTITY.name}</h1>
       </header>
 

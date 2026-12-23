@@ -1580,3 +1580,36 @@ ul.tag-list {
     scroll-behavior: auto !important;
   }
 }
+
+/* Foto de perfil (início e sobre) */
+.profile-photo {
+  display: block;
+  width: 160px;
+  flex: none;
+  margin-bottom: 1.5rem;
+}
+
+.profile-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+}
+
+@media (min-width: 900px) {
+  .hero {
+    display: flow-root;
+  }
+
+  .hero .profile-photo {
+    float: right;
+    width: 220px;
+    margin: 0 0 1.5rem 2.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-photo {
+    width: 128px;
+  }
+}

@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
+import { ProfilePhoto } from '../components/ProfilePhoto';
 import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
 
 // The portfolio itself is skipped: the visitor is already looking at it.
@@ -51,6 +52,7 @@ export function HomePage() {
     return (
       <article className="page-home">
         <section className="hero">
+          <ProfilePhoto priority />
           <h1>Wescley Júnior — Software Developer &amp; Computer Engineering</h1>
           <p className="lead">
             I am <strong>{ENTITY.name}</strong>, a{' '}
@@ -105,6 +107,7 @@ export function HomePage() {
   return (
     <article className="page-home">
       <section className="hero">
+        <ProfilePhoto priority />
         <h1>Wescley Júnior — Desenvolvedor de Software &amp; Engenharia de Computação</h1>
         <p className="lead">
           Sou <strong>{ENTITY.name}</strong>, estudante de{' '}
