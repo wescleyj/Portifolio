@@ -1,46 +1,90 @@
 {
   "/": {
-    "hash": "f599f08ac071e1ab",
+    "hash": "e70dfc34997c5663",
+    "lastmod": "2026-12-23"
+  },
+  "/en": {
+    "hash": "35cc5e4deb20cd38",
     "lastmod": "2026-12-23"
   },
   "/sobre": {
-    "hash": "f7149273ef3dafd1",
+    "hash": "8c9cd44aa0ac6e6b",
+    "lastmod": "2026-12-23"
+  },
+  "/en/about": {
+    "hash": "60976fb04bc8aa7e",
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "319957aeed23a972",
+    "hash": "9911a32e9208d700",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects": {
+    "hash": "d42491a9002883c9",
     "lastmod": "2026-12-23"
   },
   "/blog": {
-    "hash": "3c0560a185b3e06e",
+    "hash": "996e402b8e06667f",
+    "lastmod": "2026-12-23"
+  },
+  "/en/blog": {
+    "hash": "81fc5ee0957bccae",
     "lastmod": "2026-12-23"
   },
   "/contato": {
-    "hash": "c5c2729eef29b149",
+    "hash": "723455bef5447e43",
+    "lastmod": "2026-12-23"
+  },
+  "/en/contact": {
+    "hash": "9c8ebb2097fcbcee",
     "lastmod": "2026-12-23"
   },
   "/projetos/wescley-dev": {
-    "hash": "6a2d53f959564d99",
+    "hash": "84a5624b62913152",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/wescley-dev": {
+    "hash": "4d572b1f0847dbd3",
     "lastmod": "2026-12-23"
   },
   "/projetos/rede-social-django": {
-    "hash": "2bf5162dfb6764b8",
+    "hash": "181fdbfe6e7d4187",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/rede-social-django": {
+    "hash": "4c28ad61b0828945",
     "lastmod": "2026-12-23"
   },
   "/projetos/lumiere": {
-    "hash": "1bebf607ff0c117a",
+    "hash": "1343f7cfa47a8334",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/lumiere": {
+    "hash": "aff39d7d351ab06a",
     "lastmod": "2026-12-23"
   },
   "/projetos/visao-robo-c": {
-    "hash": "48b346b83c85f2b7",
+    "hash": "35a810b089043476",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/visao-robo-c": {
+    "hash": "8eb5a71a23b3680e",
     "lastmod": "2026-12-23"
   },
   "/projetos/processador-mips-verilog": {
-    "hash": "b78df13fc7456c02",
+    "hash": "0bc4370f3d95c525",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/processador-mips-verilog": {
+    "hash": "07f29ce3e036d69d",
     "lastmod": "2026-12-23"
   },
   "/projetos/vila-da-folha-java": {
-    "hash": "21e8a418bf1b71ab",
+    "hash": "be6f47ef97c9e86e",
+    "lastmod": "2026-12-23"
+  },
+  "/en/projects/vila-da-folha-java": {
+    "hash": "0ab9288373d3f8bf",
     "lastmod": "2026-12-23"
   }
 }

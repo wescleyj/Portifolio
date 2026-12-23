@@ -3,11 +3,11 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import { App } from './App';
 import { SITE_ROUTES } from './config/routes';
-import { renderFallbackHeadTags, renderHeadTags, SITE_URL } from './config/seo';
+import { documentTitle, renderFallbackHeadTags, renderHeadTags, SITE_URL } from './config/seo';
 import { caseStudyPath, CASE_STUDIES } from './data/caseStudies';
 import { PROJECTS_EN, PROJECTS_PT } from './data/projects';
 
-export { renderFallbackHeadTags, SITE_ROUTES };
+export { documentTitle, renderFallbackHeadTags, SITE_ROUTES };
 
 /** Linhas sobre as páginas de projeto, acrescentadas ao llms.txt. */
 export function renderProjectsLlms(): string {
@@ -30,6 +30,6 @@ export function render(url: string) {
     </StrictMode>,
   );
 
-  const head = renderHeadTags(url);
+  const head = renderHeadTags(url, html);
   return { html, head };
 }

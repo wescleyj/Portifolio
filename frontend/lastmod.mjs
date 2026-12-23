@@ -6,13 +6,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-/** Só o que o visitante lê conta: mudança de CSS ou de nome de bundle não altera a data. */
-export function contentHash(...pages) {
-  const parts = pages.map((html) =>
-    [/<title>.*?<\/title>/s, /<meta name="description"[^>]*>/, /<main[\s\S]*<\/main>/]
-      .map((re) => html.match(re)?.[0] ?? '')
-      .join('\n'),
-  );
+/**
+ * Só mudança significativa altera a data: título, descrição, texto, links, imagens e dado estruturado.
+ * Atributo técnico (classe, loading, fetchpriority) e nome de bundle não contam.
+ */
+export function contentHash(html) {
+    // O React separa textos vizinhos com "<!-- -->"; é o único comentário que ele gera aqui.
+  const main = (html.match(/<main[\s\S]*<\/main>/)?.[0] ?? '').replaceAll('<!-- -->', '');
+  const parts = [
+      html.match(/<title>.*?<\/title>/s)?.[0],
+      html.match(/<meta name="description"[^>]*>/)?.[0],
+      ...[...html.matchAll(/<script type="application\/ld\+json">.*?<\/script>/gs)].map((m) => m[0]),
+      ...[...main.matchAll(/ (?:href|src|alt)="[^"]*"/g)].map((m) => m[0]),
+      main.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  ];
   return crypto.createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 16);
 }
 
@@ -25,11 +32,15 @@ function write() {
   const read = (route) => fs.readFileSync(path.join(dist, route.slice(1), 'index.html'), 'utf-8');
   const today = new Date().toISOString().slice(0, 10);
   const next = {};
+  const dateOf = (route) => {
+    const hash = contentHash(read(route));
+    const lastmod = previous[route]?.hash === hash ? previous[route].lastmod : today;
+    next[route] = { hash, lastmod };
+    return lastmod;
+  };
   for (const pair of routes) {
-    const hash = contentHash(read(pair.pt), read(pair.en));
-    const lastmod = previous[pair.pt]?.hash === hash ? previous[pair.pt].lastmod : today;
-    next[pair.pt] = { hash, lastmod };
-    pair.lastmod = lastmod;
+    pair.lastmod = dateOf(pair.pt);
+    pair.lastmodEn = dateOf(pair.en);
   }
   fs.writeFileSync(manifestFile, `${JSON.stringify(next, null, 2)}\n`);
   fs.writeFileSync(routesFile, JSON.stringify(routes, null, 2));

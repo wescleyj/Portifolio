@@ -2,7 +2,7 @@ import type { CaseStudy } from '../caseStudies';
 
 const study: CaseStudy = {
   slug: 'lumiere',
-  languages: ['JavaScript', 'SQL', 'PLpgSQL'],
+  languages: ['JavaScript', 'SQL', 'PL/pgSQL'],
   coauthors: [
     'Giovanni Estevam dos Santos',
     'João Vitor Lopes Fagundes',

@@ -14,9 +14,9 @@ let proc;
 // Stands in for the static frontend that blog-api reads its page shells from.
 const shell = (body) => `<!doctype html><html lang="pt-BR"><head><!--app-head--></head><body>\n    <div id="root">${body}</div>\n  </body></html>`;
 const ROUTES = [
-  { pt: '/', en: '/en', lastmod: '2026-12-23', changefreq: 'weekly', priority: '1.0', images: ['https://wescley.dev/foto.jpg'] },
-  { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.8' },
-  { pt: '/projetos/x', en: '/en/projects/x', lastmod: '2026-12-20', changefreq: 'monthly', priority: '0.7' },
+  { pt: '/', en: '/en', lastmod: '2026-12-23', images: ['https://wescley.dev/foto.jpg'] },
+  { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14' },
+  { pt: '/projetos/x', en: '/en/projects/x', lastmod: '2026-12-20', lastmodEn: '2026-12-21' },
 ];
 const frontend = http.createServer((req, res) => {
   res.end(
@@ -26,16 +26,29 @@ const frontend = http.createServer((req, res) => {
   );
 });
 
+// Stands in for IndexNow: keeps what was sent.
+const pings = [];
+const indexnow = http.createServer((req, res) => {
+  let raw = '';
+  req.on('data', (chunk) => (raw += chunk));
+  req.on('end', () => {
+    pings.push(JSON.parse(raw).urlList);
+    res.end();
+  });
+});
+
 before(async () => {
+  await new Promise((resolve) => indexnow.listen(3996, '127.0.0.1', resolve));
   await new Promise((resolve) => frontend.listen(3998, '127.0.0.1', resolve));
   proc = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
-    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5' },
+    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5', INDEXNOW_URL: 'http://127.0.0.1:3996' },
   });
   await new Promise((resolve) => proc.stdout.once('data', resolve));
 });
 after(() => {
   proc.kill();
   frontend.close();
+  indexnow.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -224,4 +237,99 @@ test('artigo leva o autor à página Sobre e declara as dimensões das imagens',
   assert.match(await (await fetch(`${BASE}/en/blog/dim-en`)).text(), /By <a href="\/en\/about" rel="author">/);
   const api = await (await fetch(`${BASE}/api/posts/dim?lang=pt-BR`)).json();
   assert.deepEqual([api.sections[0].image.width, api.sections[0].image.height], [640, 360]);
+});
+
+const S = 'https://wescley.dev';
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+const json = async (url) => (await fetch(BASE + url)).json();
+const text = async (url) => (await fetch(BASE + url)).text();
+const postPair = async (pt, en) => {
+  const res = await fetch(`${BASE}/api/studio/posts/pair`, { method: 'POST', headers: asOwner, body: JSON.stringify({ pt, en }) });
+  assert.equal(res.status, 200);
+  await settle();
+  return res.json();
+};
+const remove = async (slug) => {
+  await fetch(`${BASE}/api/studio/posts/${slug}`, { method: 'DELETE', headers: asOwner });
+  await settle();
+};
+const draft = (slug, extra = {}) => ({
+  slug, title: `Título ${slug}`, description: 'd', excerpt: 'e', datePublished: '2026-01-10', readTime: '1 min', tags: ['C'],
+  sections: [{ heading: 'A', paragraphs: ['p'] }], translationKey: 'par', ...extra,
+});
+
+test('sitemap sem priority, changefreq ou valores vazios, com data própria por idioma', async () => {
+  const xml = await text('/sitemap.xml');
+  assert.doesNotMatch(xml, /undefined|<priority>|<changefreq>|<lastmod><\/lastmod>/);
+  assert.match(xml, /en\/projects\/x<\/loc>\s*<lastmod>2026-12-21/);
+});
+
+test('republicar sem mudança mantém a data e não avisa os buscadores', async () => {
+  await postPair(draft('par-pt'), draft('par-en'));
+  pings.length = 0;
+  const same = await postPair(draft('par-pt', { dateModified: today() }), draft('par-en', { dateModified: today() }));
+  assert.equal(same.pt.dateModified, undefined);
+  assert.equal(same.pt.datePublished, '2026-01-10');
+  assert.deepEqual(pings, []);
+});
+
+test('mudar o texto atualiza a data só do idioma alterado e avisa só ele', async () => {
+  pings.length = 0;
+  const changed = await postPair(draft('par-pt', { description: 'novo' }), draft('par-en'));
+  assert.equal(changed.pt.dateModified, today());
+  assert.equal(changed.en.dateModified, undefined);
+  assert.deepEqual(pings, [[`${S}/blog`, `${S}/blog/par-pt`]]);
+});
+
+test('trocar o endereço redireciona com 301 e avisa o antigo e o novo', async () => {
+  pings.length = 0;
+  await postPair(draft('par-pt', { description: 'novo' }), draft('par-en-2'));
+  const res = await fetch(`${BASE}/en/blog/par-en`, { redirect: 'manual' });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get('location'), '/en/blog/par-en-2');
+  for (const url of ['/en/blog/par-en', '/en/blog/par-en-2']) assert.ok(pings.flat().includes(S + url), url);
+});
+
+test('apagar o par avisa as duas URLs; apagar o que não existe não avisa nada', async () => {
+  pings.length = 0;
+  await remove('par-pt');
+  assert.deepEqual(pings.flat().sort(), [`${S}/blog`, `${S}/blog/par-pt`, `${S}/en/blog`, `${S}/en/blog/par-en-2`].sort());
+  pings.length = 0;
+  await remove('nao-existe');
+  assert.deepEqual(pings, []);
+});
+
+test('artigo sem meta keywords, com título inteiro e sem imagem inventada', async () => {
+  const long = 'Um título bem comprido sobre autenticação em aplicações web com Django';
+  await publish({ ...draft('longo', { translationKey: 'longo' }), title: long });
+  const page = await text('/blog/longo');
+  assert.doesNotMatch(page, /name="keywords"/);
+  assert.ok(page.includes(`<title>${long}</title>`));
+  assert.doesNotMatch(page, /"image":/);
+  assert.match(page, /property="og:image" content="https:\/\/wescley\.dev\/og-image\.png"/);
+});
+
+test('a primeira imagem não é adiada e nenhuma fica sem alt', async () => {
+  await publish({ ...draft('fotos', { translationKey: 'fotos' }), sections: [
+    { heading: 'Arquitetura', paragraphs: [], image: { url: '/api/uploads/1.png', alt: '' } },
+    { paragraphs: [], image: { url: '/api/uploads/2.png', alt: 'dois' } },
+  ] });
+  const page = await text('/blog/fotos');
+  assert.match(page, /1\.png\.webp" alt="Arquitetura" fetchpriority="high"/);
+  assert.match(page, /2\.png\.webp" alt="dois" loading="lazy"/);
+  assert.doesNotMatch(page, /alt=""/);
+});
+
+test('artigo sem data não ganha data inventada; JSON da API fica fora da busca', async () => {
+  await publish({ slug: 'sem-data', title: 'Sem data', sections: [] });
+  const saved = await json('/api/posts/sem-data');
+  assert.equal(saved.datePublished, today());
+  const res = await fetch(`${BASE}/api/posts`);
+  assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+});
+
+test('artigo em inglês anuncia o RSS em inglês', async () => {
+  const source = fs.readFileSync(new URL('./server.mjs', import.meta.url), 'utf-8');
+  assert.match(source, /en\/rss\.xml/);
 });

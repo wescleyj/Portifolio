@@ -5,6 +5,15 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      indexnow_full:
+        type: boolean
+        default: false
+        description: Enviar o sitemap inteiro ao IndexNow
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -13,6 +22,8 @@ jobs:
   build:
     name: Validate SSG Build
     runs-on: ubuntu-latest
+    outputs:
+      routes: ${{ steps.routes.outputs.json }}
 
     steps:
       - name: Checkout repository
@@ -40,9 +51,27 @@ jobs:
         working-directory: frontend
         run: npm test
 
+      - name: Test IndexNow script
+        run: node --test .github/scripts/indexnow-diff.test.mjs
+
+      - id: routes
+        run: echo "json=$(jq -cS . frontend/dist/routes.json)" >> "$GITHUB_OUTPUT"
+
+  snapshot:
+    name: Save sitemap before deploy
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      sitemap: ${{ steps.save.outputs.sitemap }}
+    steps:
+      - id: save
+        run: |
+          curl -fsS --retry 3 "https://wescley.dev/sitemap.xml?run=$GITHUB_RUN_ID" -o before.xml || : > before.xml
+          echo "sitemap=$(gzip -9c before.xml | base64 -w0)" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy to VPS
-    needs: build
+    needs: [build, snapshot]
     uses: wescleyj/Auto-Deploy/.github/workflows/deploy-app.yml@4959ea266c6e66c5d60f04b761510fc55103360d
     with:
       app_name: portifolio
@@ -53,35 +82,31 @@ jobs:
       VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
 
   indexnow:
-    name: Wait for /en & submit IndexNow
-    needs: deploy
+    name: Submit changed URLs to IndexNow
+    needs: [build, snapshot, deploy]
     runs-on: ubuntu-latest
 
     steps:
-      - name: Wait for production /en routes & submit IndexNow
-        run: |
-          set -e
-          for i in $(seq 1 24); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" https://wescley.dev/en || true)
-            if [ "$code" = "200" ]; then
-              echo "Production /en is live (HTTP 200)."
-              break
-            fi
-            if [ "$i" = "24" ]; then
-              echo "Timed out waiting for https://wescley.dev/en (last HTTP $code)"
-              exit 1
-            fi
-            sleep 5
-          done
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-          # A lista sai do sitemap em produção: página nova entra sozinha.
-          urls=$(curl -fsS --retry 5 --retry-delay 5 https://wescley.dev/sitemap.xml \
-            | grep -oP '(?<=<loc>)[^<]+' | jq -R . | jq -cs .)
-          jq -cn --argjson urls "$urls" '{
-            host: "wescley.dev",
-            key: "82e67b1f7f804861a9f667f8afd6a583",
-            keyLocation: "https://wescley.dev/82e67b1f7f804861a9f667f8afd6a583.txt",
-            urlList: $urls
-          }' | curl -fsS -X POST https://api.indexnow.org/indexnow \
-            -H "Content-Type: application/json; charset=utf-8" -d @- \
-            || echo "IndexNow submission returned non-zero status"
+      - name: Wait for the new version and send what changed
+        env:
+          EXPECTED: ${{ needs.build.outputs.routes }}
+          BEFORE: ${{ needs.snapshot.outputs.sitemap }}
+          FULL: ${{ inputs.indexnow_full }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            live=$(curl -fsS "https://wescley.dev/routes.json?run=$GITHUB_RUN_ID-$i" | jq -cS . || true)
+            [ "$live" = "$EXPECTED" ] && break
+            [ "$i" = 30 ] && { echo "A versão nova não apareceu em produção"; exit 1; }
+            sleep 10
+          done
+          sleep 65 # a blog-api guarda o routes.json por 60 s
+          echo "$BEFORE" | base64 -d | gunzip > before.xml
+          curl -fsS --retry 5 "https://wescley.dev/sitemap.xml?after=$GITHUB_RUN_ID" -o after.xml
+          node .github/scripts/indexnow-diff.mjs before.xml after.xml > payload.json
+          [ -s payload.json ] || exit 0
+          curl -fsS -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" --data-binary @payload.json

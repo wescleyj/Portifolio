@@ -450,7 +450,7 @@ export function BlogStudioPage() {
       const url = await uploadImageApi(file);
       updateBlock(blockId, {
         value: url,
-        alt: currentAlt || file.name.replace(/\.[^.]+$/, ''),
+        alt: currentAlt || '',
       });
       setStatusMsg('Imagem enviada para o servidor com sucesso.');
     } catch (err) {
@@ -469,9 +469,8 @@ export function BlogStudioPage() {
 
     for (const file of imageFiles) {
       const newId = String(Date.now() + Math.random());
-      const defaultAlt = file.name.replace(/\.[^.]+$/, '');
-      setBlocks((prev) => [...prev, { id: newId, type: 'image', value: '', alt: defaultAlt }]);
-      await handleImageUpload(newId, file, defaultAlt);
+      setBlocks((prev) => [...prev, { id: newId, type: 'image', value: '', alt: '' }]);
+      await handleImageUpload(newId, file);
     }
   }
 
@@ -684,6 +683,11 @@ export function BlogStudioPage() {
       };
 
       const enSections = buildSections(enDraft.blocks);
+      if ([...computedSections, ...enSections].some((s) => s.image?.url && !s.image.alt?.trim())) {
+        setErrorMsg('Descreva cada imagem (texto alternativo) antes de publicar.');
+        setSaving(false);
+        return;
+      }
       const enSlugClean = slugify(enDraft.slug || enDraft.title) || `${computedSlug}-en`;
       const enPost: BlogPost = {
         slug: enSlugClean,

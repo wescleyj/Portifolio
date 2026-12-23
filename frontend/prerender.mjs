@@ -45,7 +45,10 @@ for (const route of routes) {
     .replace('<!--app-html-->', () => body);
 
   if (isEn) {
-    finalHtml = finalHtml.replace('<html lang="pt-BR">', '<html lang="en">');
+    finalHtml = finalHtml
+      .replace('<html lang="pt-BR">', '<html lang="en">')
+      .replace('title="Blog Técnico — Wescley Júnior"', 'title="Tech Blog — Wescley Júnior"')
+      .replace('href="https://wescley.dev/rss.xml"', 'href="https://wescley.dev/en/rss.xml"');
   }
 
   const outPath =
@@ -60,7 +63,7 @@ for (const route of routes) {
 
 // A blog-api monta o sitemap.xml a partir deste arquivo.
 const dates = JSON.parse(fs.readFileSync(path.join(__dirname, 'content-dates.json'), 'utf-8'));
-const siteRoutes = SITE_ROUTES.map((pair) => ({ ...pair, lastmod: dates[pair.pt]?.lastmod }));
+const siteRoutes = SITE_ROUTES.map((pair) => ({ ...pair, lastmod: dates[pair.pt]?.lastmod, lastmodEn: dates[pair.en]?.lastmod }));
 fs.writeFileSync(path.join(distDir, 'routes.json'), JSON.stringify(siteRoutes, null, 2), 'utf-8');
 
 fs.appendFileSync(path.join(distDir, 'llms-base.txt'), renderProjectsLlms(), 'utf-8');
