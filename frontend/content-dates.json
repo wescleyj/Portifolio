@@ -8,7 +8,7 @@
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "5c15e62429070c01",
+    "hash": "682bee15a4aa90e4",
     "lastmod": "2026-12-23"
   },
   "/blog": {
@@ -17,6 +17,10 @@
   },
   "/contato": {
     "hash": "c5c2729eef29b149",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/wescley-dev": {
+    "hash": "f41b113cdc812acc",
     "lastmod": "2026-12-23"
   }
 }
