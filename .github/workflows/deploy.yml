@@ -36,6 +36,10 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Test built site
+        working-directory: frontend
+        run: npm test
+
   deploy:
     name: Deploy to VPS
     needs: build
@@ -70,22 +74,14 @@ jobs:
             sleep 5
           done
 
-          curl -fsS -X POST https://api.indexnow.org/indexnow \
-            -H "Content-Type: application/json; charset=utf-8" \
-            -d '{
-              "host": "wescley.dev",
-              "key": "82e67b1f7f804861a9f667f8afd6a583",
-              "keyLocation": "https://wescley.dev/82e67b1f7f804861a9f667f8afd6a583.txt",
-              "urlList": [
-                "https://wescley.dev/",
-                "https://wescley.dev/sobre",
-                "https://wescley.dev/projetos",
-                "https://wescley.dev/blog",
-                "https://wescley.dev/contato",
-                "https://wescley.dev/en",
-                "https://wescley.dev/en/about",
-                "https://wescley.dev/en/projects",
-                "https://wescley.dev/en/blog",
-                "https://wescley.dev/en/contact"
-              ]
-            }' || echo "IndexNow submission returned non-zero status"
+          # A lista sai do sitemap em produção: página nova entra sozinha.
+          urls=$(curl -fsS --retry 5 --retry-delay 5 https://wescley.dev/sitemap.xml \
+            | grep -oP '(?<=<loc>)[^<]+' | jq -R . | jq -cs .)
+          jq -cn --argjson urls "$urls" '{
+            host: "wescley.dev",
+            key: "82e67b1f7f804861a9f667f8afd6a583",
+            keyLocation: "https://wescley.dev/82e67b1f7f804861a9f667f8afd6a583.txt",
+            urlList: $urls
+          }' | curl -fsS -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" -d @- \
+            || echo "IndexNow submission returned non-zero status"

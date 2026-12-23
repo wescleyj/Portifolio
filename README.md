@@ -14,7 +14,6 @@ Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, 
     ├── public/
     │   ├── robots.txt
     │   ├── llms-base.txt   # a blog-api acrescenta os artigos e serve em /llms.txt
-    │   └── sitemap.xml
     ├── src/
     │   ├── config/seo.ts         # Metadados por rota e JSON-LD (ProfilePage/Person/BlogPosting)
     │   ├── components/
@@ -42,6 +41,23 @@ Para testar o build completo com pré-renderização SSG:
 cd frontend
 npm run build
 npm run preview
+```
+
+## Páginas de projeto, sitemap e testes
+
+As páginas do site saem de uma fonte só (`frontend/src/config/routes.ts`). O build grava `routes.json` e a blog-api monta o `sitemap.xml` a partir dele, então página nova entra no sitemap e no IndexNow sem editar lista nenhuma.
+
+Para criar a página de um projeto:
+
+1. Adicione o projeto em `frontend/src/data/projects.ts` (com `slug`).
+2. Crie `frontend/src/data/case-studies/<slug>.ts` com o texto em português e inglês.
+3. Rode `npm run lastmod` e faça commit do `content-dates.json`.
+
+Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste falha enquanto a data do sitemap estiver desatualizada.
+
+```bash
+node --test blog-api/server.test.mjs
+cd frontend && npm run build && npm test
 ```
 
 ## CI/CD (GitHub Actions -> VPS)

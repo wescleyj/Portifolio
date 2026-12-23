@@ -7,6 +7,9 @@ export interface BlogSection {
   image?: {
     url: string;
     alt: string;
+    /** Preenchidos pela blog-api a partir do arquivo enviado. */
+    width?: number;
+    height?: number;
   };
 }
 

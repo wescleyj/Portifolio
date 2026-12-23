@@ -1,3 +1,5 @@
+import { caseStudyPath, findCaseStudy, type CaseStudy } from '../data/caseStudies';
+import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
 import { getLocaleFromPath, getStaticRoutePair, normalizePathname, type Locale } from './i18n';
 
 export interface RouteSeoMeta {
@@ -158,7 +160,49 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
 
 export function getRouteSeo(pathname: string): RouteSeoMeta {
   const normalized = normalizePathname(pathname);
+  const study = findCaseStudyByPath(normalized);
+  if (study) {
+    const text = getLocaleFromPath(normalized) === 'en' ? study.en : study.pt;
+    return {
+      title: text.seoTitle,
+      description: text.seoDescription,
+      canonical: `${SITE_URL}${normalized}`,
+      ogType: 'article',
+    };
+  }
   return ROUTE_SEO[normalized] ?? ROUTE_SEO['/'];
+}
+
+function findCaseStudyByPath(path: string): CaseStudy | undefined {
+  return findCaseStudy(path.match(/^\/(?:projetos|en\/projects)\/([^/]+)$/)?.[1]);
+}
+
+/** Nome do site nos resultados de busca: o Google lê este schema na página inicial. */
+export function buildWebSiteJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: ENTITY.shortName,
+    alternateName: ['Wescley Dev', 'wescley.dev'],
+    url: `${SITE_URL}/`,
+    publisher: { '@id': ENTITY.id },
+  };
+}
+
+export function buildProjectJsonLd(study: CaseStudy, lang: Locale = 'pt-BR') {
+  const path = caseStudyPath(study.slug, lang);
+  const project = (lang === 'en' ? PROJECTS_EN : PROJECTS_PT).find((p) => p.slug === study.slug)!;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    inLanguage: lang,
+    name: project.title,
+    description: project.summary,
+    url: `${SITE_URL}${path}`,
+    codeRepository: project.repoUrl,
+    programmingLanguage: study.languages,
+    author: [buildPersonReference(), ...study.coauthors.map((name) => ({ '@type': 'Person', name }))],
+  };
 }
 
 function getActiveSameAs(): string[] {
@@ -245,6 +289,14 @@ export function buildCollectionPageJsonLd(lang: Locale = 'pt-BR') {
         lang === 'en'
           ? 'Software Engineering Projects — Wescley Júnior'
           : 'Projetos de Engenharia de Software — Wescley Júnior',
+      itemListElement: (lang === 'en' ? PROJECTS_EN : PROJECTS_PT).map((project, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: project.title,
+        url: findCaseStudy(project.slug)
+          ? `${SITE_URL}${caseStudyPath(project.slug, lang)}`
+          : project.repoUrl,
+      })),
     },
   };
 }
@@ -288,9 +340,12 @@ const BREADCRUMB_LABELS: Record<string, string> = {
 
 /** Home > page. The home pages have no trail. */
 function buildBreadcrumbJsonLd(path: string): object | null {
-  const name = BREADCRUMB_LABELS[path];
-  if (!name) return null;
   const isEn = path.startsWith('/en/');
+  const study = findCaseStudyByPath(path);
+  const project = study && (isEn ? PROJECTS_EN : PROJECTS_PT).find((p) => p.slug === study.slug);
+  const parent = isEn ? '/en/projects' : '/projetos';
+  const trail = project ? [parent, path] : [path];
+  if (!project && !BREADCRUMB_LABELS[path]) return null;
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -301,7 +356,12 @@ function buildBreadcrumbJsonLd(path: string): object | null {
         name: isEn ? 'Home' : 'Início',
         item: isEn ? `${SITE_URL}/en` : `${SITE_URL}/`,
       },
-      { '@type': 'ListItem', position: 2, name, item: `${SITE_URL}${path}` },
+      ...trail.map((step, index) => ({
+        '@type': 'ListItem',
+        position: index + 2,
+        name: BREADCRUMB_LABELS[step] ?? project!.title,
+        item: `${SITE_URL}${step}`,
+      })),
     ],
   };
 }
@@ -382,7 +442,12 @@ export function renderHeadTags(pathname: string): string {
     '/en/contact': () => buildContactPageJsonLd('en'),
   };
   const jsonLdBuilder = routeJsonLdMap[normalized];
-  const schemas = [jsonLdBuilder?.(), buildBreadcrumbJsonLd(normalized)].filter(Boolean);
+  const study = findCaseStudyByPath(normalized);
+  const schemas = [
+    normalized === '/' ? buildWebSiteJsonLd() : null,
+    study ? buildProjectJsonLd(study, locale) : jsonLdBuilder?.(),
+    buildBreadcrumbJsonLd(normalized),
+  ].filter(Boolean);
   for (const schema of schemas) {
     const jsonLd = JSON.stringify(schema).replace(/<\//g, '<\\/');
     tags.push(`<script type="application/ld+json">${jsonLd}</script>`);

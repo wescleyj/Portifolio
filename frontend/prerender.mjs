@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, 'dist');
 const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
 
-const { render, renderFallbackHeadTags } = await import('./dist-ssr/entry-server.js');
+const { render, renderFallbackHeadTags, renderProjectsLlms, SITE_ROUTES } = await import('./dist-ssr/entry-server.js');
 
 const blogTemplatePath = path.join(distDir, 'blog-template.html');
 fs.writeFileSync(blogTemplatePath, template, 'utf-8');
@@ -32,18 +32,7 @@ const notFoundHtml = template
 fs.writeFileSync(notFoundPath, notFoundHtml, 'utf-8');
 console.log(`[prerender] generated ${notFoundPath}`);
 
-const routes = [
-  '/',
-  '/sobre',
-  '/projetos',
-  '/blog',
-  '/contato',
-  '/en',
-  '/en/about',
-  '/en/projects',
-  '/en/blog',
-  '/en/contact',
-];
+const routes = SITE_ROUTES.flatMap((pair) => [pair.pt, pair.en]);
 
 for (const route of routes) {
   const { html, head } = render(route);
@@ -68,3 +57,11 @@ for (const route of routes) {
   fs.writeFileSync(outPath, finalHtml, 'utf-8');
   console.log(`[prerender] generated ${outPath}`);
 }
+
+// A blog-api monta o sitemap.xml a partir deste arquivo.
+const dates = JSON.parse(fs.readFileSync(path.join(__dirname, 'content-dates.json'), 'utf-8'));
+const siteRoutes = SITE_ROUTES.map((pair) => ({ ...pair, lastmod: dates[pair.pt]?.lastmod }));
+fs.writeFileSync(path.join(distDir, 'routes.json'), JSON.stringify(siteRoutes, null, 2), 'utf-8');
+
+fs.appendFileSync(path.join(distDir, 'llms-base.txt'), renderProjectsLlms(), 'utf-8');
+console.log(`[prerender] generated routes.json (${siteRoutes.length} pairs)`);

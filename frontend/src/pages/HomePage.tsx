@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
 import { ProfilePhoto } from '../components/ProfilePhoto';
+import { caseStudyPath, findCaseStudy } from '../data/caseStudies';
 import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
 
 // The portfolio itself is skipped: the visitor is already looking at it.
@@ -14,9 +15,13 @@ function FeaturedProjects({ isEn }: { isEn: boolean }) {
         {featured.map((project) => (
           <li key={project.title}>
             <h3>
-              <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
-                {project.title}
-              </a>
+              {findCaseStudy(project.slug) ? (
+                <Link to={caseStudyPath(project.slug, isEn ? 'en' : 'pt-BR')}>{project.title}</Link>
+              ) : (
+                <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                  {project.title}
+                </a>
+              )}
             </h3>
             <p>{project.summary}</p>
           </li>

@@ -4,7 +4,7 @@ import { ArticleAssistant } from '../components/ArticleAssistant';
 import { CodeBlock } from '../components/CodeBlock';
 import { RichText } from '../components/RichText';
 import { formatDate, getLocaleFromPath, useAlternateUrl } from '../config/i18n';
-import { buildBlogPostingJsonLd, ENTITY, SITE_URL } from '../config/seo';
+import { ENTITY, SITE_URL } from '../config/seo';
 import { BlogPost, fetchPostBySlug, readInitialData, webpUrl } from '../data/posts';
 
 export function BlogPostPage() {
@@ -132,16 +132,6 @@ export function BlogPostPage() {
   }
 
   const url = `${SITE_URL}${blogBase}/${post.slug}`;
-  const schema = buildBlogPostingJsonLd({
-    headline: post.title,
-    description: post.description,
-    image: new URL(post.sections.find((s) => s.image?.url)?.image?.url ?? '/og-image.png', SITE_URL).href,
-    url,
-    datePublished: post.datePublished,
-    dateModified: post.dateModified,
-    inLanguage: locale,
-  });
-
   async function handleCopyUrl() {
     try {
       await navigator.clipboard.writeText(url);
@@ -164,18 +154,18 @@ export function BlogPostPage() {
         aria-label={isEn ? 'Reading progress' : 'Progresso de leitura'}
       />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
-      />
-
       <nav className="back-nav" aria-label={isEn ? 'Article navigation' : 'Navegação do artigo'}>
         <Link to={blogBase}>{isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</Link>
       </nav>
 
       <header className="page-header">
         <div className="post-meta">
-          <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
+          <span>
+            {isEn ? 'By ' : 'Por '}
+            <Link to={isEn ? '/en/about' : '/sobre'} rel="author">
+              {ENTITY.name}
+            </Link>
+          </span>
           <span>·</span>
           <time dateTime={post.datePublished}>{formatDate(post.datePublished, locale)}</time>
           <span>·</span>
@@ -234,7 +224,13 @@ export function BlogPostPage() {
             {section.code && <CodeBlock code={section.code} locale={locale} />}
             {section.image && (
               <figure className="article-figure">
-                <img src={webpUrl(section.image.url)} alt={section.image.alt} loading="lazy" />
+                <img
+                  src={webpUrl(section.image.url)}
+                  alt={section.image.alt}
+                  width={section.image.width}
+                  height={section.image.height}
+                  loading="lazy"
+                />
                 {section.image.alt && <figcaption>{section.image.alt}</figcaption>}
               </figure>
             )}

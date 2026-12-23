@@ -1,4 +1,5 @@
 export interface ProjectItem {
+  slug: string;
   title: string;
   summary: string;
   problem: string;
@@ -10,6 +11,7 @@ export interface ProjectItem {
 
 export const PROJECTS_PT: ProjectItem[] = [
   {
+    slug: 'wescley-dev',
     title: 'Portfólio Pessoal (wescley.dev)',
     summary:
       'Plataforma pessoal otimizada para SEO de Entidade e GEO (Generative Engine Optimization) com pré-renderização estática.',
@@ -22,6 +24,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     demoUrl: 'https://wescley.dev',
   },
   {
+    slug: 'rede-social-django',
     title: 'Rede Social MVP',
     summary:
       'Plataforma de rede social moderna e responsiva desenvolvida com Django REST Framework no backend e React (Vite) no frontend.',
@@ -33,6 +36,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Rede-social-MVP',
   },
   {
+    slug: 'lumiere',
     title: 'Lumiere — Plataforma de Gerenciamento de Filmes',
     summary:
       'Plataforma web e banco de dados relacional para gerenciamento de filmes on-line (streaming), desenvolvida para as disciplinas de BD I e LBD I na UFCI/MG (antigo CEFET-MG).',
@@ -44,6 +48,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Lumiere',
   },
   {
+    slug: 'visao-robo-c',
     title: 'Autonomous Robot Vision (C)',
     summary:
       'Sistema de processamento de imagens em Linguagem C para navegação autônoma de robô, utilizando algoritmos de pattern matching (DFA/KMP).',
@@ -55,6 +60,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
   },
   {
+    slug: 'processador-mips-verilog',
     title: 'Processador MIPS 32-bits Monociclo',
     summary:
       'Implementação em Verilog de um processador MIPS 32-bit monociclo cobrindo todo o datapath.',
@@ -66,6 +72,7 @@ export const PROJECTS_PT: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Processador-MIPS-32bits-Monociclo',
   },
   {
+    slug: 'vila-da-folha-java',
     title: 'Vila da Folha — Gestão em Java',
     summary:
       'Aplicação desktop desenvolvida em Java (Swing) para gerenciamento de moradores e missões utilizando arquitetura MVC.',
@@ -80,6 +87,7 @@ export const PROJECTS_PT: ProjectItem[] = [
 
 export const PROJECTS_EN: ProjectItem[] = [
   {
+    slug: 'wescley-dev',
     title: 'Personal Portfolio (wescley.dev)',
     summary:
       'Personal platform optimized for Entity SEO and GEO (Generative Engine Optimization) with static pre-rendering.',
@@ -92,6 +100,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     demoUrl: 'https://wescley.dev/en',
   },
   {
+    slug: 'rede-social-django',
     title: 'Social Network MVP',
     summary:
       'Modern, responsive social network platform built with Django REST Framework on the backend and React (Vite) on the frontend.',
@@ -103,6 +112,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Rede-social-MVP',
   },
   {
+    slug: 'lumiere',
     title: 'Lumiere — Movie Management Platform',
     summary:
       'Web platform and relational database for online movie streaming management, built for DB I and DB Lab I courses at UFCI/MG (formerly CEFET-MG).',
@@ -114,6 +124,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Lumiere',
   },
   {
+    slug: 'visao-robo-c',
     title: 'Autonomous Robot Vision (C)',
     summary:
       'Image processing system in C for autonomous robot navigation using pattern matching algorithms (DFA/KMP).',
@@ -125,6 +136,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Autonomous-Robot-Vision-C',
   },
   {
+    slug: 'processador-mips-verilog',
     title: 'Single-Cycle 32-bit MIPS Processor',
     summary:
       'Verilog implementation of a single-cycle 32-bit MIPS processor covering the full datapath.',
@@ -136,6 +148,7 @@ export const PROJECTS_EN: ProjectItem[] = [
     repoUrl: 'https://github.com/wescleyj/Processador-MIPS-32bits-Monociclo',
   },
   {
+    slug: 'vila-da-folha-java',
     title: 'Vila da Folha — Java Management App',
     summary:
       'Desktop application developed in Java (Swing) for managing residents and missions using MVC architecture.',

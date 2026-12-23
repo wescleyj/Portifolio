@@ -9,6 +9,8 @@
     "build:server": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
     "prerender": "node prerender.mjs",
     "build": "npm run build:client && npm run build:server && npm run prerender",
+    "lastmod": "npm run build && node lastmod.mjs --write",
+    "test": "node --test tests/site.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
