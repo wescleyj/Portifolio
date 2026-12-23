@@ -9,9 +9,9 @@ export interface CaseSection {
 }
 
 export interface CaseText {
-  /** <title> da página, até 65 caracteres. */
+  /** <title> da página. Sugestão: até 60 caracteres. */
   seoTitle: string;
-  /** Meta description, entre 70 e 170 caracteres. */
+  /** Meta description única. Sugestão: até 160 caracteres. */
   seoDescription: string;
   sections: CaseSection[];
 }

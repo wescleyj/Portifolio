@@ -229,7 +229,8 @@ export function BlogPostPage() {
                   alt={section.image.alt}
                   width={section.image.width}
                   height={section.image.height}
-                  loading="lazy"
+                  // A primeira imagem pode ser o maior elemento da tela (LCP): não adiar.
+                  loading={index === 0 ? 'eager' : 'lazy'}
                 />
                 {section.image.alt && <figcaption>{section.image.alt}</figcaption>}
               </figure>

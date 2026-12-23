@@ -45,7 +45,10 @@ for (const route of routes) {
     .replace('<!--app-html-->', () => body);
 
   if (isEn) {
-    finalHtml = finalHtml.replace('<html lang="pt-BR">', '<html lang="en">');
+    finalHtml = finalHtml
+      .replace('<html lang="pt-BR">', '<html lang="en">')
+      .replace('title="Blog Técnico — Wescley Júnior"', 'title="Tech Blog — Wescley Júnior"')
+      .replace('href="https://wescley.dev/rss.xml"', 'href="https://wescley.dev/en/rss.xml"');
   }
 
   const outPath =

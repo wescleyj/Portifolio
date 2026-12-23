@@ -13,6 +13,13 @@ const pageFile = (route) => (route === '/' ? 'index.html' : `${route.slice(1)}/i
 const jsonLd = (html) =>
   [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
 const meta = (html, re) => html.match(re)?.[1];
+const decode = (text) =>
+  text.replaceAll('&#x27;', "'").replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+/** O texto que o visitante lê no <body>. */
+const visibleText = (html) =>
+  decode(html.match(/<body[\s\S]*<\/body>/)[0].replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 
 const pairs = JSON.parse(read('routes.json'));
 const routes = pairs.flatMap((p) => [p.pt, p.en]);
@@ -24,20 +31,31 @@ test('as dez rotas originais continuam existindo', () => {
   }
 });
 
-test('cada página tem um h1, título e descrição únicos e de tamanho razoável', () => {
+// REGRA = exigência com fonte oficial (o teste falha). SUGESTÃO = só avisa.
+test('regra: título e descrição existem e não se repetem', () => {
   const titles = new Set();
   const descriptions = new Set();
   for (const [route, html] of pages) {
-    assert.equal(html.match(/<h1[\s>]/g)?.length, 1, `h1 ${route}`);
     const title = meta(html, /<title>(.*?)<\/title>/);
     const description = meta(html, /<meta name="description" content="([^"]*)"/);
-    assert.ok(title && title.replaceAll('&amp;', '&').length <= 65, `title ${route}: ${title}`);
-    assert.ok(description && description.length >= 70 && description.length <= 170, `description ${route}`);
+    assert.ok(title?.trim(), `title ${route}`);
+    assert.ok(description?.trim(), `description ${route}`);
     titles.add(title);
     descriptions.add(description);
   }
   assert.equal(titles.size, pages.size);
   assert.equal(descriptions.size, pages.size);
+});
+
+test('sugestão: um h1 por página, título até 60 e descrição até 160 caracteres', (t) => {
+  for (const [route, html] of pages) {
+    const h1 = html.match(/<h1[\s>]/g)?.length ?? 0;
+    const title = decode(meta(html, /<title>(.*?)<\/title>/));
+    const description = decode(meta(html, /<meta name="description" content="([^"]*)"/));
+    if (h1 !== 1) t.diagnostic(`aviso: ${route} tem ${h1} h1`);
+    if (title.length > 60) t.diagnostic(`aviso: título de ${route} tem ${title.length} caracteres`);
+    if (description.length > 160) t.diagnostic(`aviso: descrição de ${route} tem ${description.length} caracteres`);
+  }
 });
 
 test('canonical aponta para a própria página e o hreflang é recíproco', () => {
@@ -137,4 +155,94 @@ test('"Outros projetos" segue a mesma ordem da lista de projetos', () => {
   const nav = pages.get(current).split('id="other-projects"')[1].split('</nav>')[0];
   const others = [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(others, [...new Set(order)].filter((route) => route !== current));
+});
+
+test('regra: dado estruturado só cita o que está visível na página', () => {
+  for (const [route, html] of pages) {
+    const text = visibleText(html);
+    for (const schema of jsonLd(html)) {
+      const terms = [...(schema.mainEntity?.knowsAbout ?? []), ...(schema.programmingLanguage ?? [])];
+      for (const term of terms) assert.ok(text.includes(term.toLowerCase()), `${route}: "${term}" não aparece na página`);
+    }
+  }
+});
+
+test('proibido: meta keywords, FAQPage, SearchAction, priority e changefreq', () => {
+  for (const [route, html] of pages) {
+    assert.doesNotMatch(html, /<meta name="keywords"/, route);
+    assert.doesNotMatch(html, /"(FAQPage|SearchAction)"/, route);
+  }
+  for (const pair of pairs) {
+    assert.ok(!('priority' in pair) && !('changefreq' in pair), pair.pt);
+  }
+});
+
+test('regra: imagens são <img> com alt e dimensões, e a foto principal não é lazy', () => {
+  for (const [route, html] of pages) {
+    for (const [img] of html.matchAll(/<img [^>]*>/g)) {
+      assert.match(img, / alt="[^"]+"/, `${route}: ${img}`);
+      assert.match(img, / width="\d+"[^>]* height="\d+"/, `${route}: ${img}`);
+    }
+    const hero = html.match(/<img [^>]*wescley-junior[^>]*>/)?.[0];
+    if (hero) {
+      assert.doesNotMatch(hero, /loading="lazy"/, route);
+      assert.match(hero, /fetchpriority="high"/i, route);
+    }
+  }
+});
+
+test('regra: toda página recebe link interno e está a até 3 cliques da inicial', () => {
+  for (const home of ['/', '/en']) {
+    const depth = new Map([[home, 0]]);
+    for (const [route, level] of depth) {
+      for (const [, href] of pages.get(route)?.matchAll(/<a [^>]*href="(\/[^"#?]*)"/g) ?? []) {
+        if (!depth.has(href)) depth.set(href, level + 1);
+      }
+    }
+    for (const pair of pairs) {
+      const route = home === '/' ? pair.pt : pair.en;
+      assert.ok(depth.get(route) <= 3, `${route}: ${depth.get(route)}`);
+    }
+  }
+});
+
+test('regra: endereço inexistente tem noindex e título próprio', async () => {
+  for (const file of ['404.html', 'spa-fallback.html']) assert.match(read(file), /content="noindex/, file);
+  const { documentTitle } = await import('../dist-ssr/entry-server.js');
+  assert.equal(documentTitle('/nao-existe'), 'Página não encontrada — Wescley Júnior');
+  assert.equal(documentTitle('/en/projects/nao-existe'), 'Page not found — Wescley Júnior');
+  assert.equal(documentTitle('/sobre'), meta(pages.get('/sobre'), /<title>(.*?)<\/title>/));
+});
+
+test('cada página anuncia o RSS do seu idioma', () => {
+  for (const { pt, en } of pairs) {
+    assert.match(pages.get(pt), /application\/rss\+xml"[^>]*href="https:\/\/wescley\.dev\/rss\.xml"/, pt);
+    assert.match(pages.get(en), /application\/rss\+xml"[^>]*href="https:\/\/wescley\.dev\/en\/rss\.xml"/, en);
+  }
+});
+
+test('regra: robots.txt libera a busca do ChatGPT e não tem grupo que solte as áreas privadas', () => {
+  const groups = [];
+  let open = false;
+  for (const line of read('robots.txt').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)) {
+    const [, key, value] = line.match(/^([\w-]+):\s*(.*)$/) ?? [];
+    if (key.toLowerCase() === 'user-agent') {
+      if (!open) groups.push({ agents: [], disallow: [] });
+      groups.at(-1).agents.push(value);
+      open = true;
+    } else if (key.toLowerCase() !== 'sitemap') {
+      open = false;
+      if (key.toLowerCase() === 'disallow' && value) groups.at(-1).disallow.push(value);
+    }
+  }
+  const general = groups.find((g) => g.agents.includes('*')).disallow;
+  for (const group of groups) {
+    assert.ok(!group.agents.includes('GoogleExtended'), 'token correto: Google-Extended');
+    if (group.disallow.includes('/')) {
+      assert.ok(!group.agents.includes('OAI-SearchBot') && !group.agents.includes('*'));
+      continue;
+    }
+    for (const rule of general) assert.ok(group.disallow.includes(rule), `${group.agents}: falta ${rule}`);
+  }
+  assert.match(read('robots.txt'), /^Sitemap: https:\/\/wescley\.dev\/sitemap\.xml$/m);
 });

@@ -6,7 +6,7 @@ import {
   getStaticRoutePair,
   useAlternateUrl,
 } from '../config/i18n';
-import { ENTITY, getRouteSeo } from '../config/seo';
+import { documentTitle, ENTITY } from '../config/seo';
 import { AccessibilityBar } from './AccessibilityBar';
 import { CookieBanner } from './CookieBanner';
 
@@ -28,9 +28,9 @@ export function Layout({ children }: LayoutProps) {
   const enSwitchHref = isEn ? staticPair?.en ?? pathname : resolvedAlternate;
 
   useEffect(() => {
-    // Article pages set their own title; getRouteSeo would replace it with the home one.
+    // Article pages set their own title once the post is loaded.
     if (pathname.startsWith('/_studio')) document.title = 'Studio de Publicação';
-    else if (!/^(\/en)?\/blog\/./.test(pathname)) document.title = getRouteSeo(pathname).title;
+    else if (!/^(\/en)?\/blog\/./.test(pathname)) document.title = documentTitle(pathname);
     document.documentElement.lang = locale;
   }, [pathname, locale]);
 

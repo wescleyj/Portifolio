@@ -6,13 +6,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-/** Só o que o visitante lê conta: mudança de CSS ou de nome de bundle não altera a data. */
+/**
+ * Só mudança significativa altera a data: título, descrição, texto, links, imagens e dado estruturado.
+ * Atributo técnico (classe, loading, fetchpriority) e nome de bundle não contam.
+ */
 export function contentHash(...pages) {
-  const parts = pages.map((html) =>
-    [/<title>.*?<\/title>/s, /<meta name="description"[^>]*>/, /<main[\s\S]*<\/main>/]
-      .map((re) => html.match(re)?.[0] ?? '')
-      .join('\n'),
-  );
+  const parts = pages.map((html) => {
+    const main = (html.match(/<main[\s\S]*<\/main>/)?.[0] ?? '').replace(/<!--.*?-->/g, '');
+    return [
+      html.match(/<title>.*?<\/title>/s)?.[0],
+      html.match(/<meta name="description"[^>]*>/)?.[0],
+      ...[...html.matchAll(/<script type="application\/ld\+json">.*?<\/script>/gs)].map((m) => m[0]),
+      ...[...main.matchAll(/ (?:href|src|alt)="[^"]*"/g)].map((m) => m[0]),
+      main.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    ].join('\n');
+  });
   return crypto.createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 16);
 }
 

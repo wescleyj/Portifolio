@@ -57,8 +57,6 @@ export const ENTITY = {
     'Desenvolvimento de Software',
     'Desenvolvimento Web',
     'Programação',
-    'Desenvolvedor Full Stack',
-    'Programador Backend e Frontend',
     'Arquitetura de Software',
     'Python',
     'Django REST Framework',
@@ -76,6 +74,13 @@ export const ENTITY = {
     'WordPress',
     'n8n',
     'Scrum e Kanban',
+    // Nomes em inglês. Cada página só declara os que aparecem no texto dela.
+    'Computer Engineering',
+    'Software Development',
+    'Web Development',
+    'Software Architecture',
+    'C Language',
+    'Scrum/Kanban',
   ],
   socialProfiles: {
     linkedin: 'https://www.linkedin.com/in/wescleyj/',
@@ -381,7 +386,34 @@ export function renderFallbackHeadTags(): string {
   ].join('\n    ');
 }
 
-export function renderHeadTags(pathname: string): string {
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&#x27;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>' };
+
+/** O texto que o visitante lê, para o dado estruturado não citar o que não está na tela. */
+function visibleText(html: string): string {
+  return html
+    .replace(/<!--.*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(amp|#x27|quot|lt|gt);/g, (entity) => ENTITIES[entity])
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function keepVisible(schema: any, text: string) {
+  const shown = (terms: string[]) => terms.filter((term) => text.includes(term.toLowerCase()));
+  if (schema.mainEntity?.knowsAbout) schema.mainEntity.knowsAbout = shown(schema.mainEntity.knowsAbout);
+  if (schema.programmingLanguage) schema.programmingLanguage = shown(schema.programmingLanguage);
+  return schema;
+}
+
+/** Título da aba. Endereço desconhecido não herda o título da página inicial. */
+export function documentTitle(pathname: string): string {
+  const normalized = normalizePathname(pathname);
+  if (ROUTE_SEO[normalized] || findCaseStudyByPath(normalized)) return getRouteSeo(normalized).title;
+  const notFound = getLocaleFromPath(normalized) === 'en' ? 'Page not found' : 'Página não encontrada';
+  return `${notFound} — ${ENTITY.shortName}`;
+}
+
+export function renderHeadTags(pathname: string, bodyHtml: string): string {
   const normalized = normalizePathname(pathname);
   const locale = getLocaleFromPath(normalized);
   const isEn = locale === 'en';
@@ -397,7 +429,6 @@ export function renderHeadTags(pathname: string): string {
   const tags = [
     `<title>${escapeHtmlAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`,
-    `<meta name="keywords" content="Wescley Júnior, dev, programador, desenvolvedor, software developer, software engineer, Engenharia de Computação, UFCI/MG, CEFET-MG, Python, Java, C, TypeScript, React, Lattes" />`,
     `<meta name="author" content="${escapeHtmlAttr(ENTITY.name)}" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(meta.canonical)}" />`,
@@ -448,8 +479,9 @@ export function renderHeadTags(pathname: string): string {
     study ? buildProjectJsonLd(study, locale) : jsonLdBuilder?.(),
     buildBreadcrumbJsonLd(normalized),
   ].filter(Boolean);
+  const text = visibleText(bodyHtml);
   for (const schema of schemas) {
-    const jsonLd = JSON.stringify(schema).replace(/<\//g, '<\\/');
+    const jsonLd = JSON.stringify(keepVisible(schema, text)).replace(/<\//g, '<\\/');
     tags.push(`<script type="application/ld+json">${jsonLd}</script>`);
   }
 

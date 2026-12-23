@@ -11,6 +11,7 @@ export function ProfilePhoto({ priority = false }: { priority?: boolean }) {
         height={1200}
         decoding="async"
         loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
       />
     </picture>
   );
