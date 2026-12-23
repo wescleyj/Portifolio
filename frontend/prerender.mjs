@@ -48,9 +48,12 @@ const routes = [
 for (const route of routes) {
   const { html, head } = render(route);
   const isEn = route === '/en' || route.startsWith('/en/');
+  // Stops Cloudflare from turning the contact e-mail into a link that answers 404.
+  const hasEmail = route === '/contato' || route === '/en/contact';
+  const body = hasEmail ? `<!--email_off-->${html}<!--/email_off-->` : html;
   let finalHtml = template
     .replace('<!--app-head-->', head)
-    .replace('<!--app-html-->', html);
+    .replace('<!--app-html-->', () => body);
 
   if (isEn) {
     finalHtml = finalHtml.replace('<html lang="pt-BR">', '<html lang="en">');

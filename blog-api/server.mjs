@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
@@ -398,6 +400,51 @@ async function renderBlogList(lang) {
     .replace('</body>', () => `${initialDataScript({ lang, posts })}</body>`);
 }
 
+const execFileAsync = promisify(execFile);
+const WEBP_WIDTH = '1400';
+const webpJobs = new Map();
+
+/** Articles load this lighter copy. The original URL stays valid: other sites link to it. */
+function webpUrl(url) {
+  return /^\/api\/uploads\/[a-zA-Z0-9._-]+\.(png|jpe?g)$/i.test(url) ? `${url}.webp` : url;
+}
+
+/** Writes "<original>.webp" next to the original, once. Concurrent requests share the same job. */
+function ensureWebp(source) {
+  const target = `${source}.webp`;
+  if (!webpJobs.has(target)) {
+    const temp = `${target}.tmp`;
+    const convert = (resize) =>
+      execFileAsync('cwebp', ['-quiet', '-q', '80', ...resize, source, '-o', temp], { timeout: 20_000 });
+    const job = convert(['-resize_mode', 'down_only', '-resize', WEBP_WIDTH, '0'])
+      // Older cwebp has no -resize_mode: keep the size rather than enlarge small images.
+      .catch(() => convert([]))
+      .then(() => fs.promises.rename(temp, target))
+      .finally(() => webpJobs.delete(target));
+    webpJobs.set(target, job);
+  }
+  return webpJobs.get(target);
+}
+
+function buildLlmsTxt(base, posts) {
+  const list = (lang, prefix) =>
+    posts
+      .filter((p) => normalizeLang(p) === lang)
+      .map((p) => {
+        const summary = String(p.description || p.excerpt || '').replace(/\s+/g, ' ').trim();
+        const title = String(p.title || '').replace(/[[\]\r\n]/g, ' ').trim();
+        return `- [${title}](${SITE_URL}${prefix}${encodeURIComponent(p.slug)})${summary ? `: ${summary}` : ''}`;
+      })
+      .join('\n');
+  const pt = list('pt-BR', '/blog/');
+  const en = list('en', '/en/blog/');
+  return [
+    base.trimEnd(),
+    ...(pt ? [`## Artigos em português\n${pt}`] : []),
+    ...(en ? [`## Articles in English\n${en}`] : []),
+  ].join('\n\n') + '\n';
+}
+
 function resolveOgImage(post) {
   const sections = Array.isArray(post?.sections) ? post.sections : [];
   const firstImage = sections.find((s) => typeof s?.image?.url === 'string' && s.image.url.trim())?.image?.url?.trim();
@@ -525,6 +572,18 @@ function buildBlogPostHeadTags(post, posts) {
   const jsonLd = JSON.stringify(jsonLdObj).replace(/<\//g, '<\\/');
   headTags.push(`<script type="application/ld+json">${jsonLd}</script>`);
 
+  const crumbs = [
+    { name: isEn ? 'Home' : 'Início', item: isEn ? `${SITE_URL}/en` : `${SITE_URL}/` },
+    { name: 'Blog', item: isEn ? `${SITE_URL}/en/blog` : `${SITE_URL}/blog` },
+    { name: post.title, item: canonicalUrl },
+  ];
+  const breadcrumbLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, ...crumb })),
+  }).replace(/<\//g, '<\\/');
+  headTags.push(`<script type="application/ld+json">${breadcrumbLd}</script>`);
+
   return headTags.join('\n    ');
 }
 
@@ -556,7 +615,7 @@ function buildBlogPostBodyHtml(post, related) {
       const headingHtml = section?.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
       const imageHtml =
         typeof section?.image?.url === 'string' && section.image.url.trim()
-          ? `<figure><img src="${escapeHtml(section.image.url.trim())}" alt="${escapeHtml(section.image.alt || '')}" loading="lazy" /></figure>`
+          ? `<figure><img src="${escapeHtml(webpUrl(section.image.url.trim()))}" alt="${escapeHtml(section.image.alt || '')}" loading="lazy" /></figure>`
           : '';
       const paragraphsHtml = Array.isArray(section?.paragraphs)
         ? section.paragraphs
@@ -854,6 +913,15 @@ async function handleRequest(req, res) {
     return res.end(req.method === 'HEAD' ? undefined : xml);
   }
 
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/llms.txt') {
+    const text = buildLlmsTxt(await getFrontendPage('/llms-base.txt'), readPosts());
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+    });
+    return res.end(req.method === 'HEAD' ? undefined : text);
+  }
+
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/rss.xml') {
     const rss = buildRssXml(readPosts(), 'pt-BR');
     res.writeHead(200, {
@@ -1020,6 +1088,16 @@ async function handleRequest(req, res) {
       return sendJson(res, 400, { error: 'Invalid filename' });
     }
     const filePath = path.join(UPLOADS_DIR, filename);
+    const original = filename.match(/^(.+\.(?:png|jpe?g))\.webp$/i)?.[1];
+    if (original && !fs.existsSync(filePath) && fs.existsSync(path.join(UPLOADS_DIR, original))) {
+      try {
+        await ensureWebp(path.join(UPLOADS_DIR, original));
+      } catch (err) {
+        console.error('[blog-api] webp conversion failed:', err);
+        res.writeHead(302, { Location: `/api/uploads/${original}`, 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+    }
     if (!fs.existsSync(filePath)) {
       return sendJson(res, 404, { error: 'Not found' });
     }
@@ -1048,6 +1126,12 @@ async function handleRequest(req, res) {
       fs.mkdirSync(UPLOADS_DIR, { recursive: true });
       const filename = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
       fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+      if (ext === 'png' || ext === 'jpg') {
+        // A failed conversion must not lose the upload: the article falls back to the original.
+        await ensureWebp(path.join(UPLOADS_DIR, filename)).catch((err) =>
+          console.error('[blog-api] webp conversion failed:', err),
+        );
+      }
       return sendJson(res, 200, { url: `/api/uploads/${filename}` });
     } catch (err) {
       return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });

@@ -13,7 +13,7 @@ Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, 
 └── frontend/                     # Aplicação React + Vite + pré-renderização estática
     ├── public/
     │   ├── robots.txt
-    │   ├── llms.txt
+    │   ├── llms-base.txt   # a blog-api acrescenta os artigos e serve em /llms.txt
     │   └── sitemap.xml
     ├── src/
     │   ├── config/seo.ts         # Metadados por rota e JSON-LD (ProfilePage/Person/BlogPosting)

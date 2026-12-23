@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -15,7 +15,7 @@ let proc;
 const shell = (body) => `<!doctype html><html lang="pt-BR"><head><!--app-head--></head><body>\n    <div id="root">${body}</div>\n  </body></html>`;
 const frontend = http.createServer((req, res) => {
   res.end(
-    req.url === '/blog-template.html'
+    req.url === '/llms-base.txt' ? '# Base\n' : req.url === '/blog-template.html'
       ? shell('<!--app-html-->')
       : shell('<header>menu</header><main><div class="container"><article class="page-blog"><section class="blog-list" aria-label="x"><p class="post-meta" role="status">Carregando</p></section></article></div></main>'),
   );
@@ -105,8 +105,40 @@ test('artigo sai do servidor com links, código, listas, relacionados e imagem n
   assert.match(article, /Leia também<\/h2><ul><li><a href="\/blog\/outro">/);
   assert.match(page, /"image":"https:\/\/wescley\.dev\/api\/uploads\/a\.png"/);
 
+  // The article loads the light copy; the published image URL never changes.
+  assert.ok(article.includes('src="/api/uploads/a.png.webp"'));
+  assert.match(page, /"@type":"BreadcrumbList"/);
+
+  const llms = await (await fetch(`${BASE}/llms.txt`)).text();
+  assert.match(llms, /^# Base\n\n## Artigos em português\n/);
+  assert.match(llms, /- \[Inline\]\(https:\/\/wescley\.dev\/blog\/inline\): d/);
+
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   assert.match(sitemap, /<loc>https:\/\/wescley\.dev\/blog<\/loc>\s*<lastmod>2027-01-02/);
+});
+
+test('cópia WebP é gerada uma vez e, se a conversão falhar, cai na imagem original', async () => {
+  const uploads = path.join(dir, 'uploads');
+  fs.mkdirSync(uploads, { recursive: true });
+  // Not a real image, so cwebp fails whether or not it is installed.
+  fs.writeFileSync(path.join(uploads, 'ruim.png'), 'x');
+  const bad = await fetch(`${BASE}/api/uploads/ruim.png.webp`, { redirect: 'manual' });
+  assert.equal(bad.status, 302);
+  assert.equal(bad.headers.get('location'), '/api/uploads/ruim.png');
+  assert.equal((await fetch(`${BASE}/api/uploads/nao-existe.png.webp`)).status, 404);
+
+  if (spawnSync('cwebp', ['-version']).error) return;
+  const { url } = await (await fetch(`${BASE}/api/studio/uploads`, {
+    method: 'POST', headers: asOwner,
+    body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }),
+  })).json();
+  assert.ok(fs.existsSync(path.join(uploads, `${path.basename(url)}.webp`)), 'converted on upload');
+  const copies = await Promise.all([1, 2, 3].map(() => fetch(`${BASE}${url}.webp`)));
+  for (const res of copies) {
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/webp');
+  }
+  assert.equal((await fetch(BASE + url)).headers.get('content-type'), 'image/png');
 });
 
 test('formulário de contato recusa corpo grande demais', async () => {
