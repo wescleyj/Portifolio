@@ -697,7 +697,7 @@ export function BlogStudioPage() {
         seoTitle: enDraft.seoTitle.trim() || undefined,
         description: enDraft.description.trim() || enDraft.title.trim(),
         seoDescription: enDraft.seoDescription.trim() || undefined,
-        datePublished: existingEn?.datePublished ?? ptPost.datePublished,
+        datePublished: existingEn?.datePublished ?? today,
         dateModified: existingEn ? today : undefined,
         readTime: estimateReadTime(enDraft.title, enDraft.description, enSections, 'en'),
         tags: enDraft.tagsInput
@@ -708,7 +708,7 @@ export function BlogStudioPage() {
         sections: enSections,
       };
 
-      await publishPostPair(ptPost, enPost);
+      await publishPostPair(ptPost, enPost, editingSlug ? sharedKey : undefined);
       const updated = await fetchPosts(undefined, true);
       setPosts(updated);
       setEditingSlug(ptPost.slug);
@@ -1692,6 +1692,11 @@ export function BlogStudioPage() {
               {saving ? 'Publicando PT-BR + EN...' : 'Publicar Artigo (PT-BR + EN)'}
             </button>
           </div>
+          {errorMsg && (
+            <p className="form-status error" style={{ marginTop: '1rem' }} role="alert">
+              {errorMsg}
+            </p>
+          )}
         </section>
       )}
 
