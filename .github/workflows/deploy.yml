@@ -90,6 +90,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Mostra no log como o endereço sem HTTPS e o www respondem em produção.
+      - name: Check redirects to the canonical host
+        run: |
+          for url in http://wescley.dev/sobre https://www.wescley.dev/sobre http://www.wescley.dev/sobre; do
+            curl -sS -o /dev/null -w "$url -> %{http_code} %{redirect_url}\n" "$url" || echo "$url -> falhou"
+          done
+
       - name: Wait for the new version and send what changed
         env:
           EXPECTED: ${{ needs.build.outputs.routes }}
