@@ -95,6 +95,7 @@ jobs:
           EXPECTED: ${{ needs.build.outputs.routes }}
           BEFORE: ${{ needs.snapshot.outputs.sitemap }}
           FULL: ${{ inputs.indexnow_full }}
+          PREVIOUS: ${{ github.event.before }}
         run: |
           set -euo pipefail
           for i in $(seq 1 30); do
@@ -106,7 +107,11 @@ jobs:
           sleep 65 # a blog-api guarda o routes.json por 60 s
           echo "$BEFORE" | base64 -d | gunzip > before.xml
           curl -fsS --retry 5 "https://wescley.dev/sitemap.xml?after=$GITHUB_RUN_ID" -o after.xml
-          node .github/scripts/indexnow-diff.mjs before.xml after.xml > payload.json
+          echo '{}' > dates-before.json
+          if [ -n "$PREVIOUS" ] && git fetch -q --depth=1 origin "$PREVIOUS"; then
+            git show "$PREVIOUS:frontend/content-dates.json" > dates-before.json || echo '{}' > dates-before.json
+          fi
+          node .github/scripts/indexnow-diff.mjs before.xml after.xml dates-before.json frontend/content-dates.json > payload.json
           [ -s payload.json ] || exit 0
           curl -fsS -X POST https://api.indexnow.org/indexnow \
             -H "Content-Type: application/json; charset=utf-8" --data-binary @payload.json
