@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -20,14 +21,15 @@ const STUDIO_USERS = (process.env.STUDIO_USERS || '')
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a583';
 const SITE_URL = 'https://wescley.dev';
+const INDEXNOW_URL = process.env.INDEXNOW_URL || 'https://api.indexnow.org/indexnow';
 
 // Reserva para quando o frontend não responde; a lista completa vem do routes.json do build.
 const FALLBACK_ROUTES = [
-  { pt: '/', en: '/en', lastmod: '2026-12-23', changefreq: 'weekly', priority: '1.0' },
-  { pt: '/sobre', en: '/en/about', lastmod: '2026-12-23', changefreq: 'monthly', priority: '0.9' },
-  { pt: '/projetos', en: '/en/projects', lastmod: '2026-12-23', changefreq: 'weekly', priority: '0.9' },
-  { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14', changefreq: 'weekly', priority: '0.8' },
-  { pt: '/contato', en: '/en/contact', lastmod: '2026-12-23', changefreq: 'monthly', priority: '0.8' },
+  { pt: '/', en: '/en' },
+  { pt: '/sobre', en: '/en/about' },
+  { pt: '/projetos', en: '/en/projects' },
+  { pt: '/blog', en: '/en/blog' },
+  { pt: '/contato', en: '/en/contact' },
 ];
 
 function normalizeLang(post) {
@@ -48,7 +50,7 @@ const pageCache = new Map();
 
 function notifyIndexNow(urlList) {
   if (!INDEXNOW_KEY || !Array.isArray(urlList) || urlList.length === 0) return;
-  fetch('https://api.indexnow.org/indexnow', {
+  fetch(INDEXNOW_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify({
@@ -259,11 +261,58 @@ function requireStudio(req, res) {
   return true;
 }
 
+const CONTENT_FIELDS = ['slug', 'title', 'seoTitle', 'description', 'seoDescription', 'excerpt', 'tags', 'sections'];
+const contentOf = (post) => JSON.parse(JSON.stringify(CONTENT_FIELDS.map((field) => post[field] ?? null)));
+const todayInBrazil = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const postPath = (post) => `${normalizeLang(post) === 'en' ? '/en/blog/' : '/blog/'}${encodeURIComponent(post.slug)}`;
+const listUrl = (post) => `${SITE_URL}${normalizeLang(post) === 'en' ? '/en/blog' : '/blog'}`;
+
+/** A versão já publicada: mesmo endereço ou mesmo par de tradução, no mesmo idioma. */
+function findPrevious(posts, post) {
+  const lang = normalizeLang(post);
+  const same = posts.filter((p) => normalizeLang(p) === lang);
+  return (
+    same.find((p) => p.slug === post.slug) ||
+    same.find((p) => p.translationKey && p.translationKey === post.translationKey)
+  );
+}
+
+/**
+ * As datas e os endereços antigos são decididos aqui, não no navegador:
+ * a data de atualização só muda quando o conteúdo muda.
+ */
+function applyHistory(post, previous) {
+  const today = todayInBrazil();
+  const next = { ...post };
+  delete next.dateModified;
+  delete next.previousSlugs;
+  // O navegador calcula "hoje" em UTC, que à noite no Brasil já é amanhã.
+  const utcToday = new Date().toISOString().slice(0, 10);
+  next.datePublished =
+    previous?.datePublished || (!post.datePublished || post.datePublished === utcToday ? today : post.datePublished);
+  const changed = !previous || !isDeepStrictEqual(contentOf(post), contentOf(previous));
+  const dateModified = previous && changed ? today : previous?.dateModified;
+  if (dateModified && dateModified > next.datePublished) next.dateModified = dateModified;
+  const slugs = [...(previous?.previousSlugs || []), ...(previous ? [previous.slug] : [])];
+  const old = [...new Set(slugs)].filter((slug) => slug !== post.slug);
+  if (old.length) next.previousSlugs = old;
+  return { post: next, changed };
+}
+
+/** O que mudou para os buscadores: o artigo, a lista do idioma e o endereço antigo. */
+function changedUrls({ post, changed }, previous) {
+  if (!changed) return [];
+  const urls = [listUrl(post), `${SITE_URL}${postPath(post)}`];
+  if (previous && previous.slug !== post.slug) urls.push(`${SITE_URL}${postPath(previous)}`);
+  return urls;
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex',
   });
   res.end(body);
 }
@@ -365,6 +414,13 @@ async function getFrontendPage(pagePath) {
 }
 
 /** The inside of #root: site header, page and footer. */
+function englishShell(html) {
+  return html
+    .replace('<html lang="pt-BR">', '<html lang="en">')
+    .replace('title="Blog Técnico — Wescley Júnior"', 'title="Tech Blog — Wescley Júnior"')
+    .replace('href="https://wescley.dev/rss.xml"', 'href="https://wescley.dev/en/rss.xml"');
+}
+
 function rootContent(html) {
   const start = html.indexOf('<div id="root">') + '<div id="root">'.length;
   const end = html.lastIndexOf('</div>', html.lastIndexOf('</body>'));
@@ -570,21 +626,12 @@ function buildBlogPostHeadTags(post, posts) {
   const rawSeoTitle = String(post.seoTitle || post.seo_title || '').trim();
   const titleSuffix = ' — Wescley Júnior';
   const fullTitle = `${post.title}${titleSuffix}`;
-  const title = rawSeoTitle
-    ? rawSeoTitle
-    : fullTitle.length <= 60
-      ? fullTitle
-      : `${truncateSeoText(post.title, 60 - titleSuffix.length)}${titleSuffix}`;
+  // Sem limite oficial de tamanho: o nome do autor sai quando não cabe, o assunto nunca é cortado.
+  const title = rawSeoTitle || (fullTitle.length <= 60 ? fullTitle : post.title);
   const rawSeoDescription = String(post.seoDescription || post.seo_description || '').trim();
   const description =
     rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
   const tags = Array.isArray(post.tags) ? post.tags.filter((t) => typeof t === 'string' && t.trim()) : [];
-  const keywords = [
-    ...tags,
-    'Wescley Júnior',
-    isEn ? 'tech blog' : 'blog técnico',
-    isEn ? 'software engineering' : 'engenharia de software',
-  ].join(', ');
   const ogImage = resolveOgImage(post);
   const ogImageAlt = `${post.title} — Wescley Júnior`;
   const datePublished = String(post.datePublished || '');
@@ -602,7 +649,6 @@ function buildBlogPostHeadTags(post, posts) {
   const headTags = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
-    `<meta name="keywords" content="${escapeHtml(keywords)}" />`,
     `<meta name="author" content="Wescley Júnior Gonçalves Navarro" />`,
     `<meta name="robots" content="index, follow" />`,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
@@ -638,11 +684,12 @@ function buildBlogPostHeadTags(post, posts) {
     '@type': 'BlogPosting',
     inLanguage: lang,
     headline: post.title,
-    description,
-    image: ogImage,
+    description: description || undefined,
+    // Só imagem que aparece no artigo entra no dado estruturado.
+    image: ogImage === `${SITE_URL}/og-image.png` ? undefined : ogImage,
     url: canonicalUrl,
-    datePublished,
-    dateModified,
+    datePublished: datePublished || undefined,
+    dateModified: dateModified || undefined,
     author: {
       '@type': 'Person',
       '@id': `${SITE_URL}/#person`,
@@ -700,12 +747,13 @@ function buildBlogPostBodyHtml(post, related) {
       ? `<div class="tag-list">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>`
       : '';
 
+  const firstImage = sections.findIndex((s) => typeof s?.image?.url === 'string' && s.image.url.trim());
   const sectionsHtml = sections
-    .map((section) => {
+    .map((section, index) => {
       const headingHtml = section?.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : '';
       const imageHtml =
         typeof section?.image?.url === 'string' && section.image.url.trim()
-          ? `<figure><img src="${escapeHtml(webpUrl(section.image.url.trim()))}" alt="${escapeHtml(section.image.alt || '')}"${section.image.width ? ` width="${section.image.width}" height="${section.image.height}"` : ''} loading="lazy" /></figure>`
+          ? `<figure><img src="${escapeHtml(webpUrl(section.image.url.trim()))}" alt="${escapeHtml(section.image.alt || section.heading || post.title)}"${section.image.width ? ` width="${section.image.width}" height="${section.image.height}"` : ''} ${index === firstImage ? 'fetchpriority="high"' : 'loading="lazy"'} />${section.image.alt ? `<figcaption>${escapeHtml(section.image.alt)}</figcaption>` : ''}</figure>`
           : '';
       const paragraphsHtml = Array.isArray(section?.paragraphs)
         ? section.paragraphs
@@ -717,7 +765,7 @@ function buildBlogPostBodyHtml(post, related) {
         typeof section?.code === 'string' && section.code.trim()
           ? `<pre><code>${escapeHtml(section.code)}</code></pre>`
           : '';
-      return `<section>${headingHtml}${imageHtml}${paragraphsHtml}${codeHtml}</section>`;
+      return `<section>${headingHtml}${paragraphsHtml}${codeHtml}${imageHtml}</section>`;
     })
     .join('');
 
@@ -760,17 +808,16 @@ function buildSitemapXml(posts, routes) {
     );
     return [ptLoc, enLoc].map((loc) => {
       // The blog index changes whenever an article does.
+      const pageDate = loc === enLoc ? pair.lastmodEn || pair.lastmod : pair.lastmod;
       const lastmod =
         pair.pt === '/blog'
           ? posts
               .filter((p) => normalizeLang(p) === (loc === enLoc ? 'en' : 'pt-BR'))
               .map((p) => String(p.dateModified || p.datePublished || ''))
-              .reduce((a, b) => (b > a ? b : a), pair.lastmod)
-          : pair.lastmod;
+              .reduce((a, b) => (b > a ? b : a), pageDate || '')
+          : pageDate;
       return `  <url>
     <loc>${escapeXml(loc)}</loc>${lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : ''}
-    <changefreq>${pair.changefreq}</changefreq>
-    <priority>${pair.priority}</priority>
 ${[...links, ...images].join('\n')}
   </url>`;
     });
@@ -780,7 +827,7 @@ ${[...links, ...images].join('\n')}
     const lang = normalizeLang(post);
     const isEn = lang === 'en';
     const loc = `${SITE_URL}${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(post.slug)}`;
-    const lastmod = String(post.dateModified || post.datePublished || '2026-12-14');
+    const lastmod = String(post.dateModified || post.datePublished || '');
     const sibling = findSiblingPost(posts, post);
     const links = sibling
       ? renderXhtmlLinks(
@@ -790,10 +837,7 @@ ${[...links, ...images].join('\n')}
       : [];
 
     return `  <url>
-    <loc>${escapeXml(loc)}</loc>
-    <lastmod>${escapeXml(lastmod)}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>${links.length > 0 ? `\n${links.join('\n')}` : ''}
+    <loc>${escapeXml(loc)}</loc>${lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : ''}${links.length > 0 ? `\n${links.join('\n')}` : ''}
   </url>`;
   });
 
@@ -812,13 +856,12 @@ function buildRssXml(posts, lang = 'pt-BR') {
     .filter((post) => normalizeLang(post) === lang)
     .map((post) => {
       const link = `https://wescley.dev${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(post.slug)}`;
-      const pubDate = new Date(`${post.datePublished || '2026-12-10'}T12:00:00Z`).toUTCString();
+      const pubDate = post.datePublished ? new Date(`${post.datePublished}T12:00:00Z`).toUTCString() : '';
       return `    <item>
       <title>${escapeXml(post.title)}</title>
       <link>${escapeXml(link)}</link>
       <guid isPermaLink="true">${escapeXml(link)}</guid>
-      <pubDate>${escapeXml(pubDate)}</pubDate>
-      <description>${escapeXml(post.description || post.excerpt || '')}</description>
+${pubDate ? `      <pubDate>${escapeXml(pubDate)}</pubDate>\n` : ''}      <description>${escapeXml(post.description || post.excerpt || '')}</description>
     </item>`;
     })
     .join('\n');
@@ -1077,13 +1120,19 @@ async function handleRequest(req, res) {
           .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post, related)))
           .replace('</body>', () => `${initialDataScript(data)}</body>`);
         if (isEnRoute) {
-          html = html.replace('<html lang="pt-BR">', '<html lang="en">');
+          html = englishShell(html);
         }
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'public, max-age=300',
         });
         return res.end(req.method === 'HEAD' ? undefined : html);
+      }
+
+      const moved = posts.find((p) => normalizeLang(p) === targetLang && p.previousSlugs?.includes(slug));
+      if (moved) {
+        res.writeHead(301, { Location: postPath(moved) });
+        return res.end();
       }
 
       const notFoundHead = [
@@ -1106,8 +1155,9 @@ async function handleRequest(req, res) {
       return res.end(req.method === 'HEAD' ? undefined : html);
     } catch (err) {
       console.error('[blog-api] error rendering blog post HTML:', err);
-      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('Internal Server Error');
+      // Falha passageira: 503 pede ao rastreador para voltar depois.
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '120' });
+      return res.end('Service Unavailable');
     }
   }
 
@@ -1299,10 +1349,15 @@ async function handleRequest(req, res) {
         return sendJson(res, 400, { error: 'Invalid PT/EN post pair payload' });
       }
       const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
-      const ptPost = { ...pt, lang: 'pt-BR', translationKey };
-      const enPost = { ...en, lang: 'en', translationKey };
-
       const existing = readPosts();
+      const drafts = [
+        { ...pt, lang: 'pt-BR', translationKey },
+        { ...en, lang: 'en', translationKey },
+      ];
+      const previous = drafts.map((draft) => findPrevious(existing, draft));
+      const results = drafts.map((draft, i) => applyHistory(draft, previous[i]));
+      const [ptPost, enPost] = results.map((result) => result.post);
+
       const filtered = existing.filter((p) => {
         const pLang = normalizeLang(p);
         if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
@@ -1314,12 +1369,7 @@ async function handleRequest(req, res) {
       filtered.unshift(ptPost);
       writePosts(filtered);
 
-      notifyIndexNow([
-        'https://wescley.dev/blog',
-        'https://wescley.dev/en/blog',
-        `https://wescley.dev/blog/${encodeURIComponent(ptPost.slug)}`,
-        `https://wescley.dev/en/blog/${encodeURIComponent(enPost.slug)}`,
-      ]);
+      notifyIndexNow(results.flatMap((result, i) => changedUrls(result, previous[i])));
       return sendJson(res, 200, { pt: ptPost, en: enPost });
     } catch (err) {
       return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
@@ -1334,21 +1384,17 @@ async function handleRequest(req, res) {
         return sendJson(res, 400, { error: 'Invalid post payload' });
       }
       const lang = normalizeLang(post);
-      const normalizedPost = {
-        ...post,
-        lang,
-        translationKey: post.translationKey || post.slug,
-      };
-      const posts = readPosts().filter(
-        (p) => !(p.slug === normalizedPost.slug && normalizeLang(p) === lang),
+      const draft = { ...post, lang, translationKey: post.translationKey || post.slug };
+      const existing = readPosts();
+      const previous = findPrevious(existing, draft);
+      const result = applyHistory(draft, previous);
+      const normalizedPost = result.post;
+      const posts = existing.filter(
+        (p) => p !== previous && !(p.slug === normalizedPost.slug && normalizeLang(p) === lang),
       );
       posts.unshift(normalizedPost);
       writePosts(posts);
-      const isEn = lang === 'en';
-      notifyIndexNow([
-        `https://wescley.dev${isEn ? '/en/blog' : '/blog'}`,
-        `https://wescley.dev${isEn ? '/en/blog/' : '/blog/'}${encodeURIComponent(normalizedPost.slug)}`,
-      ]);
+      notifyIndexNow(changedUrls(result, previous));
       return sendJson(res, 200, normalizedPost);
     } catch (err) {
       return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
@@ -1375,11 +1421,14 @@ async function handleRequest(req, res) {
       return p.slug !== slug;
     });
     writePosts(next);
-    notifyIndexNow([
-      'https://wescley.dev/blog',
-      'https://wescley.dev/en/blog',
-      `https://wescley.dev/blog/${encodeURIComponent(slug)}`,
-    ]);
+    const removed = posts.filter((p) => !next.includes(p));
+    if (removed.length) {
+      // Também a tradução que ficou: ela perdeu o hreflang.
+      const siblings = next.filter((p) => removed.some((r) => r.translationKey && r.translationKey === p.translationKey));
+      notifyIndexNow([
+        ...new Set([...removed, ...siblings].flatMap((p) => [listUrl(p), `${SITE_URL}${postPath(p)}`])),
+      ]);
+    }
     return sendJson(res, 200, { ok: true, removed: posts.length - next.length });
   }
 
