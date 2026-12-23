@@ -8,7 +8,7 @@
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "3fb7b45c1b7857bc",
+    "hash": "06fb27e93af115b2",
     "lastmod": "2026-12-23"
   },
   "/blog": {
@@ -20,19 +20,23 @@
     "lastmod": "2026-12-23"
   },
   "/projetos/lumiere": {
-    "hash": "912da395d8177de4",
+    "hash": "fb998105226e8f94",
+    "lastmod": "2026-12-23"
+  },
+  "/projetos/processador-mips-verilog": {
+    "hash": "35e6593ad176336a",
     "lastmod": "2026-12-23"
   },
   "/projetos/rede-social-django": {
-    "hash": "49430a5062499adb",
+    "hash": "641e69e6904ea948",
     "lastmod": "2026-12-23"
   },
   "/projetos/visao-robo-c": {
-    "hash": "220e521f1b8caa36",
+    "hash": "c02211453540b8d9",
     "lastmod": "2026-12-23"
   },
   "/projetos/wescley-dev": {
-    "hash": "6d36ce04b4420a5e",
+    "hash": "e3dbacb7701cf1ef",
     "lastmod": "2026-12-23"
   }
 }
