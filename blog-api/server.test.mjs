@@ -370,3 +370,25 @@ test('tradução criada depois ganha a data do dia em que foi publicada', async 
   assert.equal(saved.en.datePublished, today());
   assert.equal(saved.en.dateModified, undefined);
 });
+
+test('artigo, listagem, sitemap e feed têm ETag e respondem 304 sem corpo', async () => {
+  await publish({ slug: 'etag', title: 'ETag', lang: 'pt-BR', sections: [{ type: 'paragraph', text: 'a' }] });
+  for (const url of ['/blog', '/blog/etag', '/sitemap.xml', '/rss.xml', '/llms.txt']) {
+    const first = await fetch(BASE + url);
+    const etag = first.headers.get('etag');
+    assert.ok(etag, url);
+    const again = await fetch(BASE + url, { headers: { 'If-None-Match': etag } });
+    assert.equal(again.status, 304, url);
+    assert.equal(await again.text(), '', url);
+  }
+  const article = await (await fetch(`${BASE}/blog/etag`)).text();
+  assert.match(article, /content="index, follow, max-image-preview:large"/);
+});
+
+test('ETag muda quando o artigo muda; 404 não vira 304', async () => {
+  const before = (await fetch(`${BASE}/blog/etag`)).headers.get('etag');
+  await fetch(`${BASE}/api/studio/posts`, { method: 'POST', headers: asOwner, body: JSON.stringify({ slug: 'etag', translationKey: 'etag', editing: 'etag', title: 'ETag novo', lang: 'pt-BR', sections: [{ type: 'paragraph', text: 'b' }] }) });
+  const after = await fetch(`${BASE}/blog/etag`, { headers: { 'If-None-Match': before } });
+  assert.equal(after.status, 200);
+  assert.equal((await fetch(`${BASE}/blog/nao-existe`, { headers: { 'If-None-Match': '*' } })).status, 404);
+});

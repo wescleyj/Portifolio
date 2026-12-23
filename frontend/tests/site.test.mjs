@@ -287,3 +287,12 @@ test('o Studio confirma antes de apagar e guarda o rascunho', () => {
 test('botões e idiomas têm alvo de toque de 24px', () => {
   assert.match(source('styles/global.css'), /\.a11y-btn,\s*\.lang-switcher a,[^{]*\{[^}]*min-height: 24px/);
 });
+
+// S4: deixa o Google mostrar a imagem grande (Discover e resultados).
+test('páginas indexáveis permitem prévia grande de imagem', () => {
+  for (const { pt, en } of pairs) {
+    for (const route of [pt, en]) {
+      assert.match(pages.get(route), /<meta name="robots" content="index, follow, max-image-preview:large"/, route);
+    }
+  }
+});

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import crypto from 'node:crypto';
+import crypto, { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
@@ -669,7 +669,7 @@ function buildBlogPostHeadTags(post, posts) {
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<meta name="author" content="Wescley Júnior Gonçalves Navarro" />`,
-    `<meta name="robots" content="index, follow" />`,
+    `<meta name="robots" content="index, follow, max-image-preview:large" />`,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
     ...hreflangTags,
     `<meta property="og:locale" content="${isEn ? 'en_US' : 'pt_BR'}" />`,
@@ -1055,50 +1055,46 @@ async function translatePostWithGemini({ apiKey, model, post }) {
   };
 }
 
+/** Resposta pública com ETag: robô ou navegador que já tem a mesma versão recebe 304, sem corpo. */
+function sendCacheable(req, res, type, cache, body) {
+  // Fraco (W/): o nginx e a CDN comprimem o corpo e descartariam um ETag forte.
+  const etag = `W/"${createHash('sha1').update(body).digest('base64url')}"`;
+  const headers = { 'Content-Type': type, 'Cache-Control': cache, ETag: etag };
+  if (String(req.headers['if-none-match'] || '').split(',').some((tag) => tag.trim() === etag)) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(200, headers);
+  return res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 async function handleRequest(req, res) {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/sitemap.xml') {
     const xml = buildSitemapXml(readPosts(), await getSiteRoutes());
-    res.writeHead(200, {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-    });
-    return res.end(req.method === 'HEAD' ? undefined : xml);
+    return sendCacheable(req, res, 'application/xml; charset=utf-8', 'public, max-age=300', xml);
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/llms.txt') {
     const text = buildLlmsTxt(await getFrontendPage('/llms-base.txt'), readPosts());
-    res.writeHead(200, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-    });
-    return res.end(req.method === 'HEAD' ? undefined : text);
+    return sendCacheable(req, res, 'text/plain; charset=utf-8', 'public, max-age=300', text);
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/rss.xml') {
     const rss = buildRssXml(readPosts(), 'pt-BR');
-    res.writeHead(200, {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-    });
-    return res.end(req.method === 'HEAD' ? undefined : rss);
+    return sendCacheable(req, res, 'application/rss+xml; charset=utf-8', 'public, max-age=300', rss);
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/en/rss.xml') {
     const rss = buildRssXml(readPosts(), 'en');
-    res.writeHead(200, {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-    });
-    return res.end(req.method === 'HEAD' ? undefined : rss);
+    return sendCacheable(req, res, 'application/rss+xml; charset=utf-8', 'public, max-age=300', rss);
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/blog' || pathname === '/en/blog')) {
     const html = await renderBlogList(pathname === '/blog' ? 'pt-BR' : 'en');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end(req.method === 'HEAD' ? undefined : html);
+    return sendCacheable(req, res, 'text/html; charset=utf-8', 'no-cache', html);
   }
 
   if (
@@ -1141,11 +1137,7 @@ async function handleRequest(req, res) {
         if (isEnRoute) {
           html = englishShell(html);
         }
-        res.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'public, max-age=300',
-        });
-        return res.end(req.method === 'HEAD' ? undefined : html);
+        return sendCacheable(req, res, 'text/html; charset=utf-8', 'public, max-age=300', html);
       }
 
       const moved = posts.find((p) => normalizeLang(p) === targetLang && p.previousSlugs?.includes(slug));
