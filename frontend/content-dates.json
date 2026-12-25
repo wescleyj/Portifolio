@@ -16,12 +16,12 @@
     "lastmod": "2026-12-23"
   },
   "/projetos": {
-    "hash": "9911a32e9208d700",
-    "lastmod": "2026-12-23"
+    "hash": "8f93675d5bdf8701",
+    "lastmod": "2026-12-25"
   },
   "/en/projects": {
-    "hash": "d42491a9002883c9",
-    "lastmod": "2026-12-23"
+    "hash": "636cace0b13ecc70",
+    "lastmod": "2026-12-25"
   },
   "/blog": {
     "hash": "996e402b8e06667f",
@@ -40,51 +40,51 @@
     "lastmod": "2026-12-23"
   },
   "/projetos/wescley-dev": {
-    "hash": "71f04cdef8171e94",
+    "hash": "75eb2123156b9342",
     "lastmod": "2026-12-25"
   },
   "/en/projects/wescley-dev": {
-    "hash": "2692cba7fb51076e",
+    "hash": "f4e1000d56a4a0c7",
     "lastmod": "2026-12-25"
   },
   "/projetos/rede-social-django": {
-    "hash": "b12fd010f89aefdb",
+    "hash": "239ffccbcb6fa013",
     "lastmod": "2026-12-25"
   },
   "/en/projects/rede-social-django": {
-    "hash": "88f9b1517a8348d7",
+    "hash": "b517ae9adb4bdb5b",
     "lastmod": "2026-12-25"
   },
   "/projetos/lumiere": {
-    "hash": "1343f7cfa47a8334",
-    "lastmod": "2026-12-23"
+    "hash": "1c89a78ec5a516c5",
+    "lastmod": "2026-12-25"
   },
   "/en/projects/lumiere": {
-    "hash": "aff39d7d351ab06a",
-    "lastmod": "2026-12-23"
+    "hash": "4033882607d27fb8",
+    "lastmod": "2026-12-25"
   },
   "/projetos/visao-robo-c": {
-    "hash": "f14e35c256585c2f",
+    "hash": "53de955caa85c833",
     "lastmod": "2026-12-25"
   },
   "/en/projects/visao-robo-c": {
-    "hash": "3ef72d7ca32799dd",
+    "hash": "9a8b64a0944eb73a",
     "lastmod": "2026-12-25"
   },
   "/projetos/processador-mips-verilog": {
-    "hash": "bb463a3a9972cfcd",
+    "hash": "54d6b68bd08194a7",
     "lastmod": "2026-12-25"
   },
   "/en/projects/processador-mips-verilog": {
-    "hash": "8f7396ded1adefba",
+    "hash": "45754a895ad85e18",
     "lastmod": "2026-12-25"
   },
   "/projetos/vila-da-folha-java": {
-    "hash": "be6f47ef97c9e86e",
-    "lastmod": "2026-12-23"
+    "hash": "ce6a65c32841edce",
+    "lastmod": "2026-12-25"
   },
   "/en/projects/vila-da-folha-java": {
-    "hash": "0ab9288373d3f8bf",
-    "lastmod": "2026-12-23"
+    "hash": "91993c549181e49a",
+    "lastmod": "2026-12-25"
   }
 }

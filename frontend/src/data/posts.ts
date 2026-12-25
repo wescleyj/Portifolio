@@ -33,6 +33,11 @@ export interface BlogPost {
   projects?: { path: string; title: string }[];
 }
 
+/** Mesmo valor de RECENT_POSTS em blog-api/server.mjs. */
+export const RECENT_POSTS = 3;
+
+export type RecentPost = Pick<BlogPost, 'slug' | 'title' | 'excerpt'>;
+
 /** Mesmo valor de POSTS_PER_PAGE em blog-api/server.mjs. */
 export const POSTS_PER_PAGE = 5;
 
@@ -158,7 +163,7 @@ export async function checkStudioAccess(): Promise<boolean> {
 }
 
 /** Posts the server embedded in the page it rendered (absent on client-side navigation). */
-export function readInitialData(): { lang: Locale; posts?: BlogPost[]; post?: BlogPost } | null {
+export function readInitialData(): { lang: Locale; posts?: BlogPost[]; post?: BlogPost; recent?: RecentPost[] } | null {
   if (typeof document === 'undefined') return null;
   try {
     return JSON.parse(document.getElementById('initial-data')?.textContent || 'null');
