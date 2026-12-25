@@ -363,6 +363,19 @@ export function BlogStudioPage() {
   const mayDiscard = () =>
     !dirty || window.confirm('Há alterações não publicadas. Descartar e continuar?');
 
+  // Arquivo solto fora da área de imagem faria o navegador abri-lo no lugar do Studio.
+  useEffect(() => {
+    const keep = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    window.addEventListener('dragover', keep);
+    window.addEventListener('drop', keep);
+    return () => {
+      window.removeEventListener('dragover', keep);
+      window.removeEventListener('drop', keep);
+    };
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);

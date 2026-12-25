@@ -14,6 +14,19 @@ export function ContactForm({ locale = 'pt-BR' }: { locale?: Locale }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    // "required" aceita só espaços, e o servidor recusaria com um erro genérico.
+    const form = event.currentTarget;
+    const blank = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[required]')).find(
+      (field) => !field.value.trim(),
+    );
+    if (blank) {
+      blank.setCustomValidity(isEn ? 'Fill in this field.' : 'Preencha este campo.');
+      blank.addEventListener('input', () => blank.setCustomValidity(''), { once: true });
+      blank.reportValidity();
+      return;
+    }
+
     setStatus('sending');
 
     const controller = new AbortController();
