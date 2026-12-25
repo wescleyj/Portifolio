@@ -509,15 +509,61 @@ function buildPostListHtml(posts, isEn) {
     .join('');
 }
 
-async function renderBlogList(lang) {
+/** Mesmo valor de POSTS_PER_PAGE em frontend/src/data/posts.ts. */
+const POSTS_PER_PAGE = 5;
+const pageCountOf = (posts) => Math.max(1, Math.ceil(posts.length / POSTS_PER_PAGE));
+
+function buildPaginationHtml(page, pageCount, isEn) {
+  if (pageCount < 2) return '';
+  const base = isEn ? '/en/blog' : '/blog';
+  const link = (n, label, attrs = '') =>
+    `<a class="page-link" href="${n === 1 ? base : `${base}?page=${n}`}"${attrs}>${label}</a>`;
+  const numbers = Array.from({ length: pageCount }, (_, i) => i + 1).map((n) =>
+    link(n, `${isEn ? 'Page' : 'Página'} ${n}`, n === page ? ' aria-current="page"' : ''),
+  );
+  return `<nav class="pagination" aria-label="${isEn ? 'Article pages' : 'Páginas de artigos'}">${[
+    page > 1 ? link(page - 1, isEn ? '← Previous page' : '← Página anterior') : '',
+    ...numbers,
+    page < pageCount ? link(page + 1, isEn ? 'Next page →' : 'Próxima página →') : '',
+  ].join('')}</nav>`;
+}
+
+/** Cada página da lista tem título, descrição, canonical e hreflang próprios. */
+function pagedHead(html, { page, pageCount, isEn, hasAlternate }) {
+  const url = `${SITE_URL}${isEn ? '/en/blog' : '/blog'}`;
+  const suffix = isEn ? ` — Page ${page}` : ` — Página ${page}`;
+  const intro = isEn ? `Page ${page} of ${pageCount}. ` : `Página ${page} de ${pageCount}. `;
+  return html
+    .replace('</title>', () => `${suffix}</title>`)
+    .replace(/(<meta (?:property="og:title"|name="twitter:title") content="[^"]*)"/g, (_, head) => `${head}${suffix}"`)
+    .replace(
+      /(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")/g,
+      (_, head) => `${head}${intro}`,
+    )
+    .replace(`<link rel="canonical" href="${url}"`, `<link rel="canonical" href="${url}?page=${page}"`)
+    .replace(`<meta property="og:url" content="${url}"`, `<meta property="og:url" content="${url}?page=${page}"`)
+    .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="([^"]*)" \/>/g, (tag, href) =>
+      hasAlternate ? tag.replace(href, `${href}?page=${page}`) : '',
+    );
+}
+
+/** HTML da página pedida, ou null quando ela não existe. */
+async function renderBlogList(lang, page = 1) {
   const isEn = lang === 'en';
-  const page = await getFrontendPage(isEn ? '/en/blog/index.html' : '/blog/index.html');
-  const posts = readPosts()
-    .map((p) => ({ ...p, lang: normalizeLang(p) }))
-    .filter((p) => p.lang === lang);
+  const allPosts = readPosts().map((p) => ({ ...p, lang: normalizeLang(p) }));
+  const posts = allPosts.filter((p) => p.lang === lang);
+  const pageCount = pageCountOf(posts);
+  if (page > pageCount) return null;
+  const shell = await getFrontendPage(isEn ? '/en/blog/index.html' : '/blog/index.html');
+  const hasAlternate = page <= pageCountOf(allPosts.filter((p) => p.lang !== lang));
+  const html = page === 1 ? shell : pagedHead(shell, { page, pageCount, isEn, hasAlternate });
+  const shown = posts.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
   // Function replacers throughout: post text may contain "$$", which a string replacement eats.
-  return page
-    .replace(/<p class="post-meta" role="status">[^<]*<\/p>/, () => buildPostListHtml(posts, isEn))
+  return html
+    .replace(
+      /<p class="post-meta" role="status">[^<]*<\/p>/,
+      () => buildPostListHtml(shown, isEn) + buildPaginationHtml(page, pageCount, isEn),
+    )
     .replace('</body>', () => `${initialDataScript({ lang, posts })}</body>`);
 }
 
@@ -1113,6 +1159,21 @@ function sendCacheable(req, res, type, cache, body) {
   return res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+function sendNotFoundPage(req, res, template, isEn, { name, lead }) {
+  const head = [
+    `<title>${name} — Wescley Júnior</title>`,
+    '<meta name="robots" content="noindex, follow" />',
+  ].join('\n    ');
+  const actions = isEn
+    ? '<a href="/en/blog" class="btn btn-primary">Back to blog</a><a href="/en" class="btn btn-secondary">Home page</a>'
+    : '<a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a>';
+  const body = `<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">${isEn ? '404 Error' : 'Erro 404'} · ${name}</p><h1>${name}</h1><p class="lead">${lead}</p><div class="hero-actions">${actions}</div></section></div></main>`;
+  let html = template.replace('<!--app-head-->', head).replace('<!--app-html-->', body);
+  if (isEn) html = html.replace('<html lang="pt-BR">', '<html lang="en">');
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(req.method === 'HEAD' ? undefined : html);
+}
+
 async function handleRequest(req, res) {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
@@ -1138,7 +1199,21 @@ async function handleRequest(req, res) {
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/blog' || pathname === '/en/blog')) {
-    const html = await renderBlogList(pathname === '/blog' ? 'pt-BR' : 'en');
+    const isEn = pathname === '/en/blog';
+    const pageParam = reqUrl.searchParams.get('page');
+    if (pageParam === '1') {
+      // A primeira página tem um endereço só.
+      reqUrl.searchParams.delete('page');
+      res.writeHead(301, { Location: `${pathname}${reqUrl.search}` });
+      return res.end();
+    }
+    const page = pageParam === null ? 1 : /^[1-9]\d{0,5}$/.test(pageParam) ? Number(pageParam) : Infinity;
+    const html = await renderBlogList(isEn ? 'en' : 'pt-BR', page);
+    if (html === null) {
+      return sendNotFoundPage(req, res, await getFrontendPage('/blog-template.html'), isEn, isEn
+        ? { name: 'Page not found', lead: 'This page of the article list does not exist.' }
+        : { name: 'Página não encontrada', lead: 'Esta página da lista de artigos não existe.' });
+    }
     return sendCacheable(req, res, 'text/html; charset=utf-8', 'no-cache', html);
   }
 
@@ -1191,24 +1266,9 @@ async function handleRequest(req, res) {
         return res.end();
       }
 
-      const notFoundHead = [
-        `<title>${isEnRoute ? 'Article not found — Wescley Júnior' : 'Artigo não encontrado — Wescley Júnior'}</title>`,
-        '<meta name="robots" content="noindex, follow" />',
-      ].join('\n    ');
-      const notFoundBody = isEnRoute
-        ? '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">404 Error · Article not found</p><h1>Article not found</h1><p class="lead">The requested article does not exist or has been moved.</p><div class="hero-actions"><a href="/en/blog" class="btn btn-primary">Back to blog</a><a href="/en" class="btn btn-secondary">Home page</a></div></section></div></main>'
-        : '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><div class="hero-actions"><a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a></div></section></div></main>';
-      let html = template
-        .replace('<!--app-head-->', notFoundHead)
-        .replace('<!--app-html-->', notFoundBody);
-      if (isEnRoute) {
-        html = html.replace('<html lang="pt-BR">', '<html lang="en">');
-      }
-      res.writeHead(404, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-      });
-      return res.end(req.method === 'HEAD' ? undefined : html);
+      return sendNotFoundPage(req, res, template, isEnRoute, isEnRoute
+        ? { name: 'Article not found', lead: 'The requested article does not exist or has been moved.' }
+        : { name: 'Artigo não encontrado', lead: 'O artigo solicitado não existe ou foi movido.' });
     } catch (err) {
       console.error('[blog-api] error rendering blog post HTML:', err);
       // Falha passageira: 503 pede ao rastreador para voltar depois.
