@@ -1232,6 +1232,10 @@ ${items}
 // Overridable so tests can point at a fake API without waiting between attempts.
 const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com';
 const GEMINI_RETRY_MS = Number(process.env.GEMINI_RETRY_MS || 2000);
+// Time the chosen model has before the reserve takes over, and the limit for the whole translation.
+// The total stays below nginx's timeout for this route (95 s) and Cloudflare's (100 s).
+const GEMINI_PRIMARY_MS = Number(process.env.GEMINI_PRIMARY_MS || 45_000);
+const GEMINI_TOTAL_MS = Number(process.env.GEMINI_TOTAL_MS || 90_000);
 const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
@@ -1240,13 +1244,25 @@ const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 async function callGemini(model, apiKey, body) {
   const attempts = [model, model, model];
   if (model !== GEMINI_FALLBACK_MODEL) attempts.push(GEMINI_FALLBACK_MODEL);
+  const start = Date.now();
   let apiRes;
-  for (const [i, current] of attempts.entries()) {
-    apiRes = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(current)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body,
-    });
+  for (let i = 0; i < attempts.length; i++) {
+    const current = attempts[i];
+    const isReserve = current === GEMINI_FALLBACK_MODEL;
+    const timeLeft = (isReserve ? GEMINI_TOTAL_MS : GEMINI_PRIMARY_MS) - (Date.now() - start);
+    try {
+      apiRes = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(current)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body,
+        signal: AbortSignal.timeout(Math.max(timeLeft, 1)),
+      });
+    } catch (err) {
+      if (err.name !== 'TimeoutError') throw err;
+      if (isReserve) throw new Error('O Gemini demorou demais para responder. Tente de novo em instantes.');
+      i = attempts.length - 2; // a slow model is not retried: go straight to the reserve
+      continue;
+    }
     if (apiRes.status !== 503 || i === attempts.length - 1) return { apiRes, usedModel: current };
     await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_MS * (i + 1)));
   }
