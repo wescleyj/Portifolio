@@ -79,7 +79,9 @@ test('canonical aponta para a própria página e o hreflang é recíproco', () =
 });
 
 test('links internos apontam para páginas que existem', () => {
-  const known = new Set([...routes, '/rss.xml', '/en/rss.xml', '/llms.txt', '/lattes']);
+  // Os artigos ficam na blog-api: aqui só valem os declarados nos estudos de caso.
+  const articles = pairs.flatMap((p) => p.project?.articles ?? []).flatMap((a) => [`/blog/${a.pt}`, `/en/blog/${a.en}`]);
+  const known = new Set([...routes, ...articles, '/rss.xml', '/en/rss.xml', '/llms.txt', '/lattes']);
   for (const [route, html] of pages) {
     for (const [, href] of html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)) {
       assert.ok(known.has(href), `${route} -> ${href}`);
@@ -156,6 +158,28 @@ test('cada estudo de caso tem páginas completas nos dois idiomas', () => {
       const list = pages.get(route.startsWith('/en') ? '/en/projects' : '/projetos');
       assert.ok(list.includes(`href="${route}"`), `sem link na lista: ${route}`);
     }
+  }
+});
+
+test('projeto com artigo mostra o link no próprio idioma', () => {
+  const linked = pairs.filter((p) => p.project);
+  assert.ok(linked.length > 0);
+  for (const { pt, en, project } of linked) {
+    for (const article of project.articles) {
+      assert.match(pages.get(pt), new RegExp(`<a href="/blog/${article.pt}"[^>]*>[^<]{10,}</a>`), pt);
+      assert.match(pages.get(en), new RegExp(`<a href="/en/blog/${article.en}"[^>]*>[^<]{10,}</a>`), en);
+    }
+  }
+});
+
+test('coautor tem o mesmo nome em todos os projetos', () => {
+  const names = new Set();
+  for (const route of routes.filter((r) => /^\/(projetos|en\/projects)\//.test(r))) {
+    const code = jsonLd(pages.get(route)).find((s) => s['@type'] === 'SoftwareSourceCode');
+    for (const { name } of code.author) names.add(name);
+  }
+  for (const name of names) {
+    for (const other of names) assert.ok(name === other || !other.startsWith(`${name} `), `"${name}" e "${other}"`);
   }
 });
 

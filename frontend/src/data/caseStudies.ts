@@ -16,12 +16,22 @@ export interface CaseText {
   sections: CaseSection[];
 }
 
+export interface ArticleLink {
+  slug: string;
+  title: string;
+}
+
 export interface CaseStudy {
   /** Parte final da URL: /projetos/<slug> e /en/projects/<slug>. */
   slug: string;
   languages: string[];
   /** Quem mais fez o projeto, além de mim. */
   coauthors: string[];
+  /**
+   * Artigos do blog que falam deste projeto. O artigo ganha o link de volta sozinho.
+   * Os artigos ficam fora do git: se o título ou o endereço mudar no Studio, atualize aqui.
+   */
+  articles?: { pt: ArticleLink; en: ArticleLink }[];
   pt: CaseText;
   en: CaseText;
 }

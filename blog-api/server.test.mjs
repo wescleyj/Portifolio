@@ -25,7 +25,7 @@ const listHead = (path) => [
 const ROUTES = [
   { pt: '/', en: '/en', lastmod: '2026-12-23', images: ['https://wescley.dev/foto.jpg'] },
   { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14' },
-  { pt: '/projetos/x', en: '/en/projects/x', lastmod: '2026-12-20', lastmodEn: '2026-12-21' },
+  { pt: '/projetos/x', en: '/en/projects/x', lastmod: '2026-12-20', lastmodEn: '2026-12-21', project: { pt: 'Projeto <X>', en: 'Project X', articles: [{ pt: 'sobre-x', en: 'about-x' }] } },
 ];
 const frontend = http.createServer((req, res) => {
   res.end(
@@ -142,6 +142,30 @@ test('artigo sai do servidor com links, código, listas, relacionados e imagem n
 
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   assert.match(sitemap, /<loc>https:\/\/wescley\.dev\/blog<\/loc>\s*<lastmod>2027-01-02/);
+});
+
+test('artigo leva ao projeto de que fala, no mesmo idioma e mesmo depois de mudar de endereço', async () => {
+  const base = { description: 'd', readTime: '1 min', tags: [], datePublished: '2026-12-01', sections: [] };
+  const projectsOf = async (url) => {
+    const res = await fetch(BASE + url);
+    assert.equal(res.status, 200, url);
+    const page = await res.text();
+    const data = JSON.parse(page.match(/id="initial-data">(.*?)<\/script>/s)[1]);
+    return { nav: page.match(/<nav class="related-posts"><h2>(?:Projeto relacionado|Related project)<\/h2>.*?<\/nav>/s)?.[0], data: data.post.projects };
+  };
+  await publish({ ...base, slug: 'sobre-x', title: 'Sobre X', translationKey: 'x' });
+  await publish({ ...base, slug: 'about-x', title: 'About X', lang: 'en', translationKey: 'x', editing: 'x' });
+  await publish({ ...base, slug: 'sem-projeto', title: 'Sem projeto' });
+
+  const pt = await projectsOf('/blog/sobre-x');
+  assert.ok(pt.nav.includes('<a href="/projetos/x">Projeto &lt;X&gt;</a>'));
+  assert.deepEqual(pt.data, [{ path: '/projetos/x', title: 'Projeto <X>' }]);
+  assert.match((await projectsOf('/en/blog/about-x')).nav, /Related project.*<a href="\/en\/projects\/x">Project X</);
+  assert.deepEqual((await (await fetch(`${BASE}/api/posts/sobre-x`)).json()).projects, pt.data);
+  assert.deepEqual(await projectsOf('/blog/sem-projeto'), { nav: undefined, data: [] });
+
+  await publish({ ...base, slug: 'novo-endereco', title: 'Sobre X', translationKey: 'x', editing: 'x' });
+  assert.deepEqual((await projectsOf('/blog/novo-endereco')).data, pt.data);
 });
 
 test('cópia WebP é gerada uma vez e, se a conversão falhar, cai na imagem original', async () => {
