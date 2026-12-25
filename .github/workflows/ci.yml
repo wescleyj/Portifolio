@@ -26,8 +26,7 @@ jobs:
 
       - name: Test blog API
         run: |
-          node --test blog-api/server.test.mjs
-          node --test blog-api/articles.test.mjs
+          node --test blog-api/server.test.mjs blog-api/articles.test.mjs blog-api/storage.test.mjs
           node --test .github/scripts/indexnow-diff.test.mjs
 
       - name: Install, typecheck and build

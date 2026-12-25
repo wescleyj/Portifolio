@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { Pagination } from '../components/Pagination';
+import { formatDate } from '../config/i18n';
 import { SITE_URL } from '../config/seo';
 import {
   BlogPost,
@@ -7,6 +9,9 @@ import {
   deletePostApi,
   estimateReadTime,
   fetchPosts,
+  matchesSearch,
+  pageCountOf,
+  POSTS_PER_PAGE,
   publishPostPair,
   translatePostApi,
   uploadImageApi,
@@ -263,6 +268,9 @@ export function BlogStudioPage() {
   const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [listQuery, setListQuery] = useState('');
+  const [listPage, setListPage] = useState(1);
+  const listRef = useRef<HTMLElement>(null);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [translationKey, setTranslationKey] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -557,6 +565,38 @@ export function BlogStudioPage() {
     () => posts.filter((p) => (p.lang ?? 'pt-BR') === 'pt-BR'),
     [posts],
   );
+
+  const foundPosts = useMemo(() => {
+    const english = new Map(posts.filter((p) => p.lang === 'en').map((p) => [p.translationKey, p]));
+    return ptPosts.filter((post) => {
+      const en = english.get(post.translationKey || post.slug);
+      return matchesSearch(
+        listQuery,
+        [post, en].flatMap((p) =>
+          p
+            ? [
+                p.title,
+                p.description,
+                p.slug,
+                p.datePublished,
+                p.datePublished && formatDate(p.datePublished, p.lang ?? 'pt-BR'),
+                ...p.tags,
+              ]
+            : [],
+        ),
+      );
+    });
+  }, [posts, ptPosts, listQuery]);
+
+  const listPageCount = pageCountOf(foundPosts.length);
+  // Apagar o último artigo de uma página volta para a anterior.
+  const currentListPage = Math.min(listPage, listPageCount);
+
+  function showListPage(page: number) {
+    setListPage(page);
+    listRef.current?.focus({ preventScroll: true });
+    listRef.current?.scrollIntoView();
+  }
 
   const activeExportBlocks = useMemo(
     () => (editorLang === 'en' && enDraft ? enDraft.blocks : blocks),
@@ -1779,10 +1819,36 @@ export function BlogStudioPage() {
         </section>
       )}
 
-      <section className="prose" style={{ marginTop: '3rem' }}>
-        <h2 id="publicados">Artigos Publicados ({ptPosts.length})</h2>
+      <section
+        id="publicados"
+        ref={listRef}
+        tabIndex={-1}
+        className="prose studio-published"
+        aria-labelledby="publicados-heading"
+      >
+        <h2 id="publicados-heading">Artigos Publicados ({ptPosts.length})</h2>
+        <input
+          type="search"
+          className="search-input"
+          placeholder="Buscar por título, tag, data ou endereço, em português ou inglês..."
+          aria-label="Buscar artigos publicados"
+          value={listQuery}
+          onChange={(e) => {
+            setListQuery(e.target.value);
+            setListPage(1);
+          }}
+        />
+        <p className="post-meta" role="status">
+          {foundPosts.length === 0
+            ? listQuery.trim()
+              ? `Nenhum artigo encontrado para "${listQuery.trim()}".`
+              : 'Nenhum artigo publicado ainda.'
+            : `${foundPosts.length} ${foundPosts.length === 1 ? 'artigo' : 'artigos'} · página ${currentListPage} de ${listPageCount}`}
+        </p>
         <div className="studio-block-list">
-          {ptPosts.map((post) => {
+          {foundPosts
+            .slice((currentListPage - 1) * POSTS_PER_PAGE, currentListPage * POSTS_PER_PAGE)
+            .map((post) => {
             const tKey = post.translationKey || post.slug;
             const enSibling = posts.find((p) => p.translationKey === tKey && p.lang === 'en');
             return (
@@ -1818,6 +1884,12 @@ export function BlogStudioPage() {
             );
           })}
         </div>
+        <Pagination
+          page={currentListPage}
+          pageCount={listPageCount}
+          label="Páginas de artigos publicados"
+          onSelect={showListPage}
+        />
       </section>
     </article>
   );

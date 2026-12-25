@@ -1,8 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Pagination } from '../components/Pagination';
 import { formatDate, getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
-import { BlogPost, fetchPosts, readInitialData } from '../data/posts';
+import {
+  BlogPost,
+  fetchPosts,
+  matchesSearch,
+  pageCountOf,
+  POSTS_PER_PAGE,
+  readInitialData,
+} from '../data/posts';
 
 export function BlogPage() {
   const { pathname } = useLocation();
@@ -19,6 +27,8 @@ export function BlogPage() {
   const [loading, setLoading] = useState(!initial);
   const [query, setQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>(allLabel);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const listRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setSelectedTag(allLabel);
@@ -44,18 +54,26 @@ export function BlogPage() {
   }, [posts, allLabel]);
 
   const filteredPosts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
     return posts.filter((post) => {
       const matchesTag = selectedTag === allLabel || post.tags.includes(selectedTag);
       if (!matchesTag) return false;
-      if (!normalizedQuery) return true;
-      return (
-        post.title.toLowerCase().includes(normalizedQuery) ||
-        post.excerpt.toLowerCase().includes(normalizedQuery) ||
-        post.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
-      );
+      return matchesSearch(query, [post.title, post.excerpt, ...post.tags]);
     });
   }, [posts, query, selectedTag, allLabel]);
+
+  const pageCount = pageCountOf(filteredPosts.length);
+  const page = Math.min(Math.max(1, Math.trunc(Number(searchParams.get('page'))) || 1), pageCount);
+  const pagePosts = filteredPosts.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+
+  /** Nova busca ou filtro recomeça da primeira página. */
+  const backToFirstPage = () => {
+    if (searchParams.has('page')) setSearchParams({}, { replace: true, preventScrollReset: true });
+  };
+
+  const showListTop = () => {
+    listRef.current?.focus({ preventScroll: true });
+    listRef.current?.scrollIntoView();
+  };
 
   return (
     <article className="page-blog">
@@ -91,7 +109,10 @@ export function BlogPage() {
               : 'Buscar por título, assunto ou tecnologia...'
           }
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            backToFirstPage();
+          }}
           aria-label={isEn ? 'Search articles' : 'Buscar artigos'}
         />
         <div
@@ -104,7 +125,11 @@ export function BlogPage() {
               key={tag}
               type="button"
               className={`filter-pill${selectedTag === tag ? ' active' : ''}`}
-              onClick={() => setSelectedTag(tag)}
+              aria-pressed={selectedTag === tag}
+              onClick={() => {
+                setSelectedTag(tag);
+                backToFirstPage();
+              }}
             >
               {tag}
             </button>
@@ -112,7 +137,12 @@ export function BlogPage() {
         </div>
       </section>
 
-      <section className="blog-list" aria-label={isEn ? 'Published articles' : 'Artigos publicados'}>
+      <section
+        ref={listRef}
+        tabIndex={-1}
+        className="blog-list"
+        aria-label={isEn ? 'Published articles' : 'Artigos publicados'}
+      >
         {loading ? (
           <p className="post-meta" role="status">
             {isEn ? 'Loading articles...' : 'Carregando artigos...'}
@@ -128,7 +158,7 @@ export function BlogPage() {
             </p>
           </div>
         ) : (
-          filteredPosts.map((post) => (
+          pagePosts.map((post) => (
             <article key={post.slug} className="post-card">
               <div className="post-meta">
                 <span>{isEn ? `By ${ENTITY.name}` : `Por ${ENTITY.name}`}</span>
@@ -155,6 +185,16 @@ export function BlogPage() {
               </div>
             </article>
           ))
+        )}
+        {!loading && (
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            locale={locale}
+            label={isEn ? 'Article pages' : 'Páginas de artigos'}
+            hrefFor={(n) => (n === 1 ? blogBase : `${blogBase}?page=${n}`)}
+            onSelect={showListTop}
+          />
         )}
       </section>
     </article>

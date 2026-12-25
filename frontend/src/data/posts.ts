@@ -33,6 +33,22 @@ export interface BlogPost {
   related?: { slug: string; title: string }[];
 }
 
+/** Mesmo valor de POSTS_PER_PAGE em blog-api/server.mjs. */
+export const POSTS_PER_PAGE = 5;
+
+export const pageCountOf = (total: number) => Math.max(1, Math.ceil(total / POSTS_PER_PAGE));
+
+/** Minúsculas e sem acento: "seguranca" encontra "Segurança". */
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/** Todas as palavras da busca aparecem em algum dos textos. */
+export function matchesSearch(query: string, texts: (string | undefined)[]): boolean {
+  const haystack = normalizeText(texts.filter(Boolean).join(' '));
+  return normalizeText(query).split(/\s+/).every((word) => haystack.includes(word));
+}
+
 export interface TranslationBlockInput {
   id: string;
   type: 'heading' | 'paragraph' | 'code' | 'image';
