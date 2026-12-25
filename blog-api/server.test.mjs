@@ -51,7 +51,7 @@ before(async () => {
   await new Promise((resolve) => indexnow.listen(3996, '127.0.0.1', resolve));
   await new Promise((resolve) => frontend.listen(3998, '127.0.0.1', resolve));
   proc = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
-    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', GEMINI_API_KEY: 'server-key', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5', INDEXNOW_URL: 'http://127.0.0.1:3996' },
+    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', GEMINI_API_KEY: 'server-key', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5', GEMINI_PRIMARY_MS: '300', GEMINI_TOTAL_MS: '1500', INDEXNOW_URL: 'http://127.0.0.1:3996' },
   });
   await new Promise((resolve) => proc.stdout.once('data', resolve));
 });
@@ -516,6 +516,36 @@ test('home lists the three newest articles of its language', async () => {
   assert.equal(html.match(/<li><h3>/g).length, Math.min(3, all.length));
   assert.ok(html.includes(`href="/blog/${encodeURIComponent(all[0].slug)}"`));
   assert.ok(html.includes('id="initial-data"'));
+});
+
+test('translation moves to the reserve model when the chosen one is too slow', async () => {
+  const calls = [];
+  let reserveHangs = false;
+  const gemini = http.createServer((req, res) => {
+    calls.push(req.url.split('/').pop().split(':')[0]);
+    if (calls.at(-1) !== 'gemini-3.5-flash-lite' || reserveHangs) return; // never answers
+    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"title":"Hello","blocks":[]}' }] } }] }));
+  });
+  await new Promise((resolve) => gemini.listen(3997, '127.0.0.1', resolve));
+  const translate = () =>
+    fetch(`${BASE}/api/studio/translate`, {
+      method: 'POST',
+      headers: asOwner,
+      body: JSON.stringify({ model: 'gemini-3.8-flash', post: { title: 'Olá', blocks: [] } }),
+    });
+  try {
+    const res = await translate();
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).usedModel, 'gemini-3.5-flash-lite');
+    assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    reserveHangs = true;
+    const slow = await translate();
+    assert.equal(slow.status, 400);
+    assert.match((await slow.json()).error, /demorou demais/);
+  } finally {
+    gemini.closeAllConnections();
+    await new Promise((resolve) => gemini.close(resolve));
+  }
 });
 
 test('com o segredo do proxy, o cabeçalho do authentik sozinho não abre o Studio', async () => {
