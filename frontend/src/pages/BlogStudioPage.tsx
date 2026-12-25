@@ -19,7 +19,8 @@ import {
 } from '../data/posts';
 
 const DRAFT_KEY = 'wj_studio_draft';
-const GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
+// Versões antigas guardavam a chave aqui; o Studio apaga o que sobrou.
+const OLD_GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
 const DEFAULT_GEMINI_MODELS = [
   'gemini-3.8-flash',
@@ -293,7 +294,6 @@ export function BlogStudioPage() {
   const [uploadError, setUploadError] = useState<{ id: string; message: string } | null>(null);
   const [dropzoneActive, setDropzoneActive] = useState(false);
 
-  const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState(DEFAULT_GEMINI_MODELS[0]);
   const [editorLang, setEditorLang] = useState<'pt-BR' | 'en'>('pt-BR');
   const [enDraft, setEnDraft] = useState<EnglishDraft | null>(null);
@@ -378,10 +378,9 @@ export function BlogStudioPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+    localStorage.removeItem(OLD_GEMINI_KEY_STORAGE);
     const stored = localStorage.getItem(GEMINI_MODEL_STORAGE);
     const savedModel = stored && !RETIRED_GEMINI_MODEL.test(stored) ? stored : null;
-    if (savedKey) setGeminiApiKey(savedKey);
     if (savedModel) setGeminiModel(savedModel);
 
     checkStudioAccess().then((ok) => {
@@ -410,18 +409,10 @@ export function BlogStudioPage() {
     };
   }, []);
 
-  function handleSaveAiConfig(nextKey: string, nextModel: string) {
-    setGeminiApiKey(nextKey);
+  function handleSaveModel(nextModel: string) {
     setGeminiModel(nextModel);
-    if (typeof window !== 'undefined') {
-      if (nextKey.trim()) {
-        localStorage.setItem(GEMINI_KEY_STORAGE, nextKey.trim());
-      } else {
-        localStorage.removeItem(GEMINI_KEY_STORAGE);
-      }
-      if (nextModel.trim()) {
-        localStorage.setItem(GEMINI_MODEL_STORAGE, nextModel.trim());
-      }
+    if (typeof window !== 'undefined' && nextModel.trim()) {
+      localStorage.setItem(GEMINI_MODEL_STORAGE, nextModel.trim());
     }
   }
 
@@ -717,7 +708,6 @@ export function BlogStudioPage() {
         .filter(Boolean);
       const translated = await translatePostApi(
         {
-          apiKey: geminiApiKey.trim() || undefined,
           model: geminiModel.trim() || DEFAULT_GEMINI_MODELS[0],
           post: {
             title: title.trim(),
@@ -886,21 +876,10 @@ export function BlogStudioPage() {
         <h2 id="ai-config-heading">Configuração Google AI Studio (Tradução EN)</h2>
         <p>
           Ao publicar ou editar um artigo, o Studio traduz bloco a bloco para inglês mantendo a
-          ordem, códigos e imagens (traduzindo o texto alt). A chave fica salva apenas neste
-          navegador (ou usa <code>GEMINI_API_KEY</code> no servidor, se configurada).
+          ordem, códigos e imagens (traduzindo o texto alt). A chave fica só no servidor, em{' '}
+          <code>GEMINI_API_KEY</code>.
         </p>
         <div className="form-grid" style={{ marginTop: '0.85rem' }}>
-          <div className="form-field">
-            <label htmlFor="gemini-api-key">Chave API Google AI Studio (opcional se global)</label>
-            <input
-              id="gemini-api-key"
-              type="password"
-              value={geminiApiKey}
-              onChange={(e) => handleSaveAiConfig(e.target.value, geminiModel)}
-              placeholder="AIza..."
-              autoComplete="off"
-            />
-          </div>
           <div className="form-field">
             <label htmlFor="gemini-model-preset">Modelo rápido (presets)</label>
             <select
@@ -909,7 +888,7 @@ export function BlogStudioPage() {
               value={DEFAULT_GEMINI_MODELS.includes(geminiModel) ? geminiModel : 'custom'}
               onChange={(e) => {
                 if (e.target.value !== 'custom') {
-                  handleSaveAiConfig(geminiApiKey, e.target.value);
+                  handleSaveModel(e.target.value);
                 }
               }}
             >
@@ -927,7 +906,7 @@ export function BlogStudioPage() {
               id="gemini-model-input"
               type="text"
               value={geminiModel}
-              onChange={(e) => handleSaveAiConfig(geminiApiKey, e.target.value)}
+              onChange={(e) => handleSaveModel(e.target.value)}
               placeholder="Ex: gemini-3.8-flash"
             />
           </div>

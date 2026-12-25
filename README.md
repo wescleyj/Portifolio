@@ -124,7 +124,8 @@ Na VPS, o `docker-compose.yml` lê estas do ambiente ou de um `.env` (fora do gi
 | Variável | Para quê |
 |---|---|
 | `STUDIO_USERS` | Usuários do authentik que podem publicar, separados por vírgula (padrão `wescley`) |
-| `GEMINI_API_KEY` | Tradução no Studio; sem ela, é preciso informar a chave no próprio Studio |
+| `STUDIO_PROXY_SECRET` | Segredo entre o Caddy e a blog-api; com ele, o cabeçalho do authentik sozinho não abre o Studio. Gere com `openssl rand -hex 32` |
+| `GEMINI_API_KEY` | Tradução no Studio; sem ela, a tradução não funciona |
 | `RESEND_API_KEY` | Envio do formulário de contato pelo Resend; sem ela, vai pelo FormSubmit |
 | `CONTACT_FROM` | Remetente usado no Resend |
 
