@@ -31,6 +31,7 @@ const frontend = http.createServer((req, res) => {
   res.end(
     req.url === '/routes.json' ? JSON.stringify(ROUTES) : req.url === '/llms-base.txt' ? '# Base\n' : req.url === '/blog-template.html'
       ? shell('<!--app-html-->')
+      : /^(\/en)?\/index\.html$/.test(req.url) ? shell('<main><div data-recent-posts="true"></div></main>')
       : shell('<header>menu</header><main><div class="container"><article class="page-blog"><section class="blog-list" aria-label="x"><p class="post-meta" role="status">Carregando</p></section></article></div></main>').replace('<!--app-head-->', () => listHead(req.url.startsWith('/en') ? '/en/blog' : '/blog')),
   );
 });
@@ -506,6 +507,15 @@ test('contato com JSON inválido responde 400 em vez de cortar a conexão', asyn
 test('upload recusa arquivo que não é imagem de verdade', async () => {
   const res = await fetch(`${BASE}/api/studio/uploads`, { method: 'POST', headers: asOwner, body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAAAAAA' }) });
   assert.equal(res.status, 400);
+});
+
+test('home lists the three newest articles of its language', async () => {
+  const html = await (await fetch(`http://127.0.0.1:${PORT}/`)).text();
+  const all = await (await fetch(`http://127.0.0.1:${PORT}/api/posts?lang=pt-BR`)).json();
+  assert.ok(all.length > 0);
+  assert.equal(html.match(/<li><h3>/g).length, Math.min(3, all.length));
+  assert.ok(html.includes(`href="/blog/${encodeURIComponent(all[0].slug)}"`));
+  assert.ok(html.includes('id="initial-data"'));
 });
 
 test('com o segredo do proxy, o cabeçalho do authentik sozinho não abre o Studio', async () => {

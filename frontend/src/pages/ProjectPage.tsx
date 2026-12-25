@@ -59,6 +59,10 @@ export function ProjectPage() {
         </div>
       </header>
 
+      <figure className="project-figure">
+        <img className="project-shot" src={project.image.src} alt={project.image.alt} width={800} height={500} />
+      </figure>
+
       <div className="article-full">
         {text.sections.map((section) => (
           <section key={section.heading} className="article-section">

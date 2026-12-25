@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { getLocaleFromPath } from '../config/i18n';
 import { ENTITY } from '../config/seo';
 import { ProfilePhoto } from '../components/ProfilePhoto';
 import { caseStudyPath, findCaseStudy } from '../data/caseStudies';
+import { fetchPosts, readInitialData, RECENT_POSTS, type RecentPost } from '../data/posts';
 import { PROJECTS_EN, PROJECTS_PT } from '../data/projects';
 
 // The portfolio itself is skipped: the visitor is already looking at it.
@@ -31,6 +33,50 @@ function FeaturedProjects({ isEn }: { isEn: boolean }) {
         <Link to={isEn ? '/en/projects' : '/projetos'}>
           {isEn ? 'See all projects and case studies' : 'Ver todos os projetos e estudos de caso'}
         </Link>
+      </p>
+    </section>
+  );
+}
+
+// O mesmo HTML é montado pela blog-api (buildRecentPostsHtml): mude os dois juntos.
+function RecentArticles({ isEn }: { isEn: boolean }) {
+  const lang = isEn ? 'en' : 'pt-BR';
+  const [initial] = useState(() => {
+    const data = readInitialData();
+    return data?.lang === lang ? data.recent : undefined;
+  });
+  const [loaded, setLoaded] = useState<{ lang: string; posts: RecentPost[] }>();
+
+  useEffect(() => {
+    let active = true;
+    fetchPosts(lang).then((posts) => {
+      if (active && posts.length) setLoaded({ lang, posts: posts.slice(0, RECENT_POSTS) });
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang]);
+
+  const posts = loaded?.lang === lang ? loaded.posts : initial;
+  // A blog-api troca este marcador pela lista antes de enviar a página.
+  if (!posts?.length) return <div data-recent-posts="true" />;
+  const base = isEn ? '/en/blog' : '/blog';
+
+  return (
+    <section className="featured recent" aria-labelledby="recent-heading">
+      <h2 id="recent-heading">{isEn ? 'Recent articles' : 'Artigos recentes'}</h2>
+      <ul className="featured-list">
+        {posts.map((post) => (
+          <li key={post.slug}>
+            <h3>
+              <Link to={`${base}/${post.slug}`}>{post.title}</Link>
+            </h3>
+            <p>{post.excerpt}</p>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <Link to={base}>{isEn ? 'See all articles' : 'Ver todos os artigos'}</Link>
       </p>
     </section>
   );
@@ -108,6 +154,7 @@ export function HomePage() {
         </section>
 
         <FeaturedProjects isEn={true} />
+        <RecentArticles isEn={true} />
       </article>
     );
   }
@@ -165,6 +212,7 @@ export function HomePage() {
       </section>
 
       <FeaturedProjects isEn={false} />
+      <RecentArticles isEn={false} />
     </article>
   );
 }
