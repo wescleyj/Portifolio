@@ -74,7 +74,7 @@ jobs:
     needs: [build, snapshot]
     uses: wescleyj/Auto-Deploy/.github/workflows/deploy-app.yml@4959ea266c6e66c5d60f04b761510fc55103360d
     with:
-      app_name: portifolio
+      app_name: portfolio
       prune_images: true
     secrets:
       VPS_HOST: ${{ secrets.VPS_HOST }}

@@ -7,7 +7,7 @@ Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, 
 ## Como funciona
 
 ```text
-visitante → Cloudflare → Caddy (VPS) → nginx (portifolio) → blog-api → /data
+visitante → Cloudflare → Caddy (VPS) → nginx (portfolio) → blog-api → /data
                            └─ authentik: só o Studio e /api/studio/*
 ```
 
@@ -102,12 +102,12 @@ O Studio usa `/api/studio/posts/pair`, com o artigo já dividido em seções. Qu
 
 ## Artigos: onde ficam e como restaurar
 
-Os artigos ficam em `/data/posts.json`, no volume `blog-data` da VPS, fora do git. Se o arquivo existir e não puder ser lido, a blog-api responde 503 e recusa salvar ou apagar, para não gravar por cima.
+Os artigos ficam em `/data/posts.json`, no volume `blog-data` da VPS, fora do git. O volume é externo: numa VPS nova, crie antes com `docker volume create portfolio_blog-data`, senão o `docker compose up` falha. Se o arquivo existir e não puder ser lido, a blog-api responde 503 e recusa salvar ou apagar, para não gravar por cima.
 
 A cada mudança, e quando a API inicia, uma cópia vai para `/data/backups` (ficam as 100 mais recentes). Para restaurar, na VPS:
 
 ```bash
-cd /opt/portifolio
+cd /opt/portfolio
 docker compose exec blog-api ls /data/backups
 docker compose exec blog-api cp /data/posts.json /data/posts-danificado.json
 docker compose exec blog-api cp /data/backups/<arquivo> /data/posts.json
@@ -136,7 +136,7 @@ Pull requests para a `main` passam por testes, `tsc`, build, `docker compose bui
 
 Todo `push` na branch `main` executa:
 1. Job `build`: roda os testes e valida `npm run build` (client + SSR + `prerender.mjs`).
-2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml`, fixado por commit), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portifolio` com `origin/main` e reconstrói os containers.
+2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml`, fixado por commit), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portfolio` com `origin/main` e reconstrói os containers.
 3. Job `indexnow` (o sitemap anterior é guardado antes do deploy): espera a versão nova aparecer e envia só o que foi criado, mudou ou saiu do sitemap. Para reenviar tudo, rode o workflow manualmente com `indexnow_full`.
 
 ### Secrets necessários no GitHub (`Settings > Secrets and variables > Actions`)

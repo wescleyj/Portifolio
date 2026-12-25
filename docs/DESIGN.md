@@ -29,6 +29,3 @@ site. `frontend/public/og-image.svg` é o original editável do `og-image.png`.
 | Resumo e perguntas pelo Pollinations | Sem chave nem custo no servidor | O texto e a pergunta saem do navegador para um terceiro, com aviso na tela |
 | Contato salvo antes de enviar | Falha do provedor não perde a mensagem: até 20 tentativas, uma a cada 5 minutos, em mensagens de até 7 dias | Mensagens ficam em `/data/contacts.json` (as 500 últimas) |
 | Containers separados e rede própria com o Caddy | A blog-api não fica na rede do proxy; o nginx é o único caminho | Uma rede Docker a mais |
-
-`portifolio` (grafia antiga) continua em container, rede, volume e deploy: renomear mudaria o
-volume onde estão os artigos, então pede um plano de migração.
