@@ -9,16 +9,6 @@ export interface RouteSeoMeta {
   ogType: 'website' | 'profile' | 'article';
 }
 
-export interface BlogPostSchemaInput {
-  headline: string;
-  description: string;
-  image: string;
-  url: string;
-  datePublished: string;
-  dateModified?: string;
-  inLanguage?: Locale;
-}
-
 export const SITE_URL = 'https://wescley.dev';
 
 /**
@@ -241,30 +231,6 @@ export function buildProfilePageJsonLd(lang: Locale = 'pt-BR') {
       memberOf: ENTITY.memberOf,
       knowsAbout: [...ENTITY.knowsAbout],
       sameAs: getActiveSameAs(),
-    },
-  };
-}
-
-export function buildBlogPostingJsonLd(post: BlogPostSchemaInput) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    inLanguage: post.inLanguage ?? 'pt-BR',
-    headline: post.headline,
-    description: post.description,
-    image: post.image,
-    url: post.url,
-    datePublished: post.datePublished,
-    dateModified: post.dateModified ?? post.datePublished,
-    author: {
-      '@type': 'Person',
-      '@id': ENTITY.id,
-      name: ENTITY.name,
-      url: ENTITY.url,
-    },
-    mainEntityOfPage: {
-      '@type': 'WebPage',
-      '@id': post.url,
     },
   };
 }

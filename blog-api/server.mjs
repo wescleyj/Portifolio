@@ -26,6 +26,10 @@ const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a5
 const SITE_URL = 'https://wescley.dev';
 const INDEXNOW_URL = process.env.INDEXNOW_URL || 'https://api.indexnow.org/indexnow';
 
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://portifolio';
+const TEMPLATE_CACHE_TTL_MS = 60_000;
+const pageCache = new Map();
+
 // Reserva para quando o frontend não responde; a lista completa vem do routes.json do build.
 const FALLBACK_ROUTES = [
   { pt: '/', en: '/en' },
@@ -46,11 +50,6 @@ function findSiblingPost(posts, post) {
     (p) => p.translationKey === post.translationKey && normalizeLang(p) !== lang,
   );
 }
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://portifolio';
-const TEMPLATE_CACHE_TTL_MS = 60_000;
-
-const pageCache = new Map();
-
 function notifyIndexNow(urlList) {
   if (!INDEXNOW_KEY || !Array.isArray(urlList) || urlList.length === 0) return;
   fetch(INDEXNOW_URL, {
@@ -262,7 +261,7 @@ async function sendViaFormSubmit(entry) {
 }
 
 /** Deliver one contact entry (Resend if configured, FormSubmit as fallback). Never throws. */
-async function forwardContactToFormSubmit(entry) {
+async function deliverContact(entry) {
   if (contactInFlight.has(entry.id)) return;
   contactInFlight.add(entry.id);
   try {
@@ -296,7 +295,7 @@ function retryPendingContacts() {
       now - Date.parse(c.createdAt) < CONTACT_MAX_AGE_MS,
   );
   (async () => {
-    for (const entry of pending) await forwardContactToFormSubmit(entry);
+    for (const entry of pending) await deliverContact(entry);
   })();
 }
 
@@ -661,7 +660,7 @@ async function getFrontendPage(pagePath) {
   }
 }
 
-/** The inside of #root: site header, page and footer. */
+/** Troca para inglês o idioma e os links de RSS do molde em português. */
 function englishShell(html) {
   return html
     .replace('<html lang="pt-BR">', '<html lang="en">')
@@ -669,6 +668,7 @@ function englishShell(html) {
     .replace('href="https://wescley.dev/rss.xml"', 'href="https://wescley.dev/en/rss.xml"');
 }
 
+/** The inside of #root: site header, page and footer. */
 function rootContent(html) {
   const start = html.indexOf('<div id="root">') + '<div id="root">'.length;
   const end = html.lastIndexOf('</div>', html.lastIndexOf('</body>'));
@@ -766,7 +766,7 @@ const execFileAsync = promisify(execFile);
 const WEBP_WIDTH = '1400';
 const webpJobs = new Map();
 
-/** Articles load this lighter copy. The original URL stays valid: other sites link to it. */
+/** As páginas fixas do site, como o build do frontend as gravou. */
 async function getSiteRoutes() {
   try {
     const routes = JSON.parse(await getFrontendPage('/routes.json'));
@@ -852,6 +852,7 @@ function withImageSizes(post) {
   };
 }
 
+/** Articles load this lighter copy. The original URL stays valid: other sites link to it. */
 function webpUrl(url) {
   return /^\/api\/uploads\/[a-zA-Z0-9._-]+\.(png|jpe?g)$/i.test(url) ? `${url}.webp` : url;
 }
@@ -928,12 +929,12 @@ function buildBlogPostHeadTags(post, posts) {
         ? `${SITE_URL}/en/blog/${encodeURIComponent(sibling.slug)}`
         : null;
 
-  const rawSeoTitle = String(post.seoTitle || post.seo_title || '').trim();
+  const rawSeoTitle = String(post.seoTitle || '').trim();
   const titleSuffix = ' — Wescley Júnior';
   const fullTitle = `${post.title}${titleSuffix}`;
   // Sem limite oficial de tamanho: o nome do autor sai quando não cabe, o assunto nunca é cortado.
   const title = rawSeoTitle || (fullTitle.length <= 60 ? fullTitle : post.title);
-  const rawSeoDescription = String(post.seoDescription || post.seo_description || '').trim();
+  const rawSeoDescription = String(post.seoDescription || '').trim();
   const description =
     rawSeoDescription || truncateSeoText(post.description || post.excerpt || '', 155);
   const tags = Array.isArray(post.tags) ? post.tags.filter((t) => typeof t === 'string' && t.trim()) : [];
@@ -1526,7 +1527,7 @@ async function handleRequest(req, res) {
     existing.push(entry);
     writeContacts(existing.slice(-500));
 
-    forwardContactToFormSubmit(entry).catch((err) => {
+    deliverContact(entry).catch((err) => {
       console.error(`[contact] id=${entry.id} unexpected error:`, err);
     });
 

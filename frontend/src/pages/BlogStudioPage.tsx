@@ -459,9 +459,9 @@ export function BlogStudioPage() {
     setEditingSlug(ptPost.slug);
     setTranslationKey(tKey);
     setTitle(ptPost.title);
-    setSeoTitle(ptPost.seoTitle ?? ptPost.seo_title ?? '');
+    setSeoTitle(ptPost.seoTitle ?? '');
     setDescription(ptPost.description);
-    setSeoDescription(ptPost.seoDescription ?? ptPost.seo_description ?? '');
+    setSeoDescription(ptPost.seoDescription ?? '');
     setTagsInput(ptPost.tags.join(', '));
     setBlocks(sectionsToBlocks(ptPost.sections));
 
@@ -469,9 +469,9 @@ export function BlogStudioPage() {
       setEnDraft({
         slug: enPost.slug,
         title: enPost.title,
-        seoTitle: enPost.seoTitle ?? enPost.seo_title ?? '',
+        seoTitle: enPost.seoTitle ?? '',
         description: enPost.description,
-        seoDescription: enPost.seoDescription ?? enPost.seo_description ?? '',
+        seoDescription: enPost.seoDescription ?? '',
         tagsInput: enPost.tags.join(', '),
         blocks: sectionsToBlocks(enPost.sections),
       });
@@ -1208,7 +1208,7 @@ export function BlogStudioPage() {
           <div className="form-grid" style={{ marginTop: '1rem' }}>
             <div className="form-field">
               <label htmlFor="post-seo-title">
-                Título SEO (seo_title) — {seoTitle.trim().length} caracteres (sugestão: até 60)
+                Título SEO — {seoTitle.trim().length} caracteres (sugestão: até 60)
               </label>
               <input
                 id="post-seo-title"
@@ -1220,7 +1220,7 @@ export function BlogStudioPage() {
             </div>
             <div className="form-field">
               <label htmlFor="post-seo-desc">
-                Descrição SEO (seo_description) — {seoDescription.trim().length} caracteres (sugestão: até 155)
+                Descrição SEO — {seoDescription.trim().length} caracteres (sugestão: até 155)
               </label>
               <input
                 id="post-seo-desc"

@@ -8,8 +8,10 @@ Please do not open a public issue. Use **[Report a vulnerability](https://github
 
 Include the affected file or endpoint, steps to reproduce and the impact you observed.
 
+The threat model and the defenses in place are described in [docs/SECURITY.md](docs/SECURITY.md) (Portuguese).
+
 ## What to expect
-This project is maintained by one person or a small student team, on a best-effort basis:
+This project is maintained by one person, on a best-effort basis:
 - acknowledgement within 7 days;
 - an assessment within 14 days;
 - a fix for confirmed high or critical issues as soon as practical, targeting 30 days.
