@@ -5,6 +5,7 @@ import http from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { blogLinks, buildPost, markdownToSections, sectionsToMarkdown, slugify } from './articles.mjs';
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
@@ -12,6 +13,8 @@ const CONTACTS_FILE = path.join(path.dirname(DATA_FILE), 'contacts.json');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'wescleyjnavarro@gmail.com';
 const FORMSUBMIT_ID = process.env.FORMSUBMIT_ID || '9a2a87ce4897424a2354206eb1eca498';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
+const BACKUPS_DIR = path.join(path.dirname(DATA_FILE), 'backups');
+const BACKUPS_KEPT = 100;
 // authentik usernames allowed to publish. Caddy sets the header after forward auth
 // and strips whatever the visitor sends.
 const STUDIO_USERS = (process.env.STUDIO_USERS || '')
@@ -72,36 +75,68 @@ const MIME_TYPES = {
   gif: 'image/gif',
 };
 
-const SEED_POSTS = [];
-
 function ensureDataFile() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(SEED_POSTS, null, 2), 'utf-8');
+  try {
+    // "wx" only creates: it can never overwrite articles, even when checking the file fails.
+    fs.writeFileSync(DATA_FILE, '[]', { encoding: 'utf-8', flag: 'wx' });
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+  }
+}
+
+/** A damaged file must never look like an empty blog: the next save would erase every article. */
+class PostsUnreadableError extends Error {
+  status = 503;
+
+  constructor(cause) {
+    super('O posts.json existe, mas não pôde ser lido. Nada foi salvo; restaure um backup antes de continuar.', { cause });
   }
 }
 
 function readPosts() {
   ensureDataFile();
+  let posts;
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.sort((a, b) =>
-        String(b.datePublished || '').localeCompare(String(a.datePublished || '')),
-      );
-    }
-  } catch {
-    // fallback to seed
+    posts = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+  } catch (err) {
+    throw new PostsUnreadableError(err);
   }
-  return [...SEED_POSTS];
+  if (!Array.isArray(posts)) throw new PostsUnreadableError(new Error('not a list'));
+  return posts.sort((a, b) => String(b.datePublished || '').localeCompare(String(a.datePublished || '')));
+}
+
+function writeFileAtomic(file, content) {
+  const tmpFile = `${file}.tmp`;
+  // flush: without it, a power cut right after the rename can leave an empty file.
+  fs.writeFileSync(tmpFile, content, { encoding: 'utf-8', flush: true });
+  fs.renameSync(tmpFile, file);
 }
 
 function writePosts(posts) {
-  ensureDataFile();
-  const tmpFile = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(posts, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, DATA_FILE);
+  readPosts(); // stops here when the current file is unreadable
+  backupPosts();
+  writeFileAtomic(DATA_FILE, JSON.stringify(posts, null, 2));
+  backupPosts();
+}
+
+/** Keeps a dated copy of posts.json. A failed backup is logged and never blocks publishing. */
+function backupPosts() {
+  try {
+    readPosts(); // an unreadable file is not worth keeping
+    const content = fs.readFileSync(DATA_FILE, 'utf-8');
+    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    const names = fs.readdirSync(BACKUPS_DIR).filter((name) => /^posts-.+\.json$/.test(name)).sort();
+    if (names.length && fs.readFileSync(path.join(BACKUPS_DIR, names.at(-1)), 'utf-8') === content) return;
+    const nameAt = (ms) => `posts-${new Date(ms).toISOString().replace(/[:.]/g, '-')}.json`;
+    let ms = Date.now();
+    while (names.includes(nameAt(ms))) ms += 1;
+    writeFileAtomic(path.join(BACKUPS_DIR, nameAt(ms)), content);
+    names.push(nameAt(ms));
+    for (const name of names.slice(0, -BACKUPS_KEPT)) fs.unlinkSync(path.join(BACKUPS_DIR, name));
+  } catch (err) {
+    console.error('[blog-api] backup failed:', err);
+  }
 }
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -137,30 +172,44 @@ function isContactRateLimited(ip) {
 
 /** Read persisted contact submissions from disk. */
 function readContacts() {
+  let raw;
   try {
-    if (!fs.existsSync(CONTACTS_FILE)) return [];
-    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf-8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    raw = fs.readFileSync(CONTACTS_FILE, 'utf-8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
   }
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // damaged: set aside below
+  }
+  // Keep the damaged file for recovery, so the next save cannot erase it and the form keeps working.
+  const aside = `${CONTACTS_FILE}.damaged-${Date.now()}`;
+  fs.renameSync(CONTACTS_FILE, aside);
+  console.error(`[contact] unreadable contacts file, kept at ${aside}`);
+  return [];
 }
 
 /** Atomically persist contact submissions to disk. */
 function writeContacts(list) {
   fs.mkdirSync(path.dirname(CONTACTS_FILE), { recursive: true });
-  const tmpFile = `${CONTACTS_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, CONTACTS_FILE);
+  writeFileAtomic(CONTACTS_FILE, JSON.stringify(list, null, 2));
 }
 
 function updateContactStatus(id, status, error, countAttempt = false) {
-  const list = readContacts();
-  const idx = list.findIndex((item) => item.id === id);
-  if (idx === -1) return;
-  const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
-  list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
-  writeContacts(list);
+  // Runs after the answer was sent: a disk error here must not take the process down.
+  try {
+    const list = readContacts();
+    const idx = list.findIndex((item) => item.id === id);
+    if (idx === -1) return;
+    const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
+    list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
+    writeContacts(list);
+  } catch (err) {
+    console.error(`[contact] id=${id} could not save status:`, err);
+  }
 }
 
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
@@ -233,7 +282,14 @@ async function forwardContactToFormSubmit(entry) {
 /** Retry anything not delivered yet; survives restarts because state lives in the data volume. */
 function retryPendingContacts() {
   const now = Date.now();
-  const pending = readContacts().filter(
+  let contacts;
+  try {
+    contacts = readContacts();
+  } catch (err) {
+    console.error('[contact] could not read pending messages:', err);
+    return;
+  }
+  const pending = contacts.filter(
     (c) =>
       c.status !== 'sent' &&
       (c.attempts || 0) < CONTACT_MAX_ATTEMPTS &&
@@ -326,6 +382,121 @@ function changedUrls({ post, changed }, previous) {
   return urls;
 }
 
+/** Salva o par de idiomas. Com `dryRun`, só diz o que aconteceria. */
+function savePair(pt, en, editing, dryRun = false) {
+  const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
+  const existing = readPosts();
+  const drafts = [
+    { ...pt, lang: 'pt-BR', translationKey },
+    { ...en, lang: 'en', translationKey },
+  ];
+  for (const draft of drafts) {
+    const taken = findConflict(existing, draft, editing);
+    if (taken) return { conflict: taken };
+  }
+  const previous = drafts.map((draft) => findPrevious(existing, draft));
+  const results = drafts.map((draft, i) => {
+    const hasSibling = existing.some((p) => keyOf(p) === translationKey && normalizeLang(p) !== draft.lang);
+    return applyHistory(draft, previous[i], !previous[i] && hasSibling);
+  });
+  const [ptPost, enPost] = results.map((result) => result.post);
+
+  const filtered = existing.filter((p) => {
+    const pLang = normalizeLang(p);
+    if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
+    if (p.slug === enPost.slug && pLang === 'en') return false;
+    if (p.translationKey && p.translationKey === translationKey) return false;
+    return true;
+  });
+  filtered.unshift(enPost);
+  filtered.unshift(ptPost);
+  if (!dryRun) writePosts(filtered);
+
+  const changed = results.flatMap((result, i) => changedUrls(result, previous[i]));
+  if (!dryRun) notifyIndexNow(changed);
+  return { pt: ptPost, en: enPost, changed };
+}
+
+const publicUrl = (post) => `${SITE_URL}${postPath(post)}`;
+
+/** O que a conversão não resolve sozinha e só o servidor sabe: imagens e links que não existem. */
+function articleWarnings(post, posts) {
+  const name = post.lang === 'en' ? 'en' : 'pt';
+  const warnings = [];
+  for (const { image } of post.sections || []) {
+    const file = image?.url.match(/^(?:https:\/\/wescley\.dev)?\/api\/uploads\/([a-zA-Z0-9._-]+)$/)?.[1];
+    if (file && !fs.existsSync(path.join(UPLOADS_DIR, file))) warnings.push(`${name}: imagem não encontrada (${image.url})`);
+  }
+  for (const link of blogLinks(post)) {
+    const target = posts.find((p) => p.slug === link.slug && normalizeLang(p) === link.lang);
+    if (!target) warnings.push(`${name}: link para artigo que não existe (${link.url})`);
+    else if (link.lang !== post.lang) {
+      const sibling = findSiblingPost(posts, target);
+      warnings.push(`${name}: link para o outro idioma (${link.url})${sibling ? `; use ${publicUrl(sibling)}` : ''}`);
+    }
+  }
+  return warnings;
+}
+
+/** Publica ou edita um artigo escrito em Markdown. Devolve [status, resposta]. */
+function publishArticle(body, dryRun) {
+  const posts = readPosts();
+  const unknown = Object.keys(body || {}).filter((key) => !['pt', 'en', 'editing'].includes(key));
+  if (unknown.length) return [400, { error: `Campo desconhecido: ${unknown.join(', ')}. Use pt, en e editing.` }];
+
+  const { editing } = body || {};
+  const current = editing && posts.find((p) => p.slug === editing || keyOf(p) === editing);
+  if (editing && !current) return [404, { error: `Nenhum artigo com o endereço "${editing}" para editar.` }];
+  const published = (lang) => current && posts.find((p) => keyOf(p) === keyOf(current) && normalizeLang(p) === lang);
+
+  const pt = buildPost(body?.pt, 'pt-BR', published('pt-BR'));
+  const en = buildPost(body?.en, 'en', published('en'));
+  const errors = [...pt.errors, ...en.errors];
+  if (errors.length) return [400, { error: `Nada foi salvo. ${errors.join('; ')}`, errors }];
+
+  const translationKey = current ? keyOf(current) : pt.post.slug;
+  const saved = savePair({ ...pt.post, translationKey }, { ...en.post, translationKey }, current && translationKey, dryRun);
+  if (saved.conflict) return [409, conflictError(saved.conflict)];
+  const summary = (post) => ({
+    url: publicUrl(post),
+    slug: post.slug,
+    title: post.title,
+    datePublished: post.datePublished,
+    dateModified: post.dateModified,
+    readTime: post.readTime,
+    sections: (post.sections || []).map((s) => s.heading || '(sem subtítulo)'),
+    images: (post.sections || []).filter((s) => s.image).length,
+    changed: saved.changed.includes(publicUrl(post)),
+  });
+  const all = [saved.pt, saved.en, ...posts];
+  return [
+    200,
+    {
+      saved: !dryRun,
+      pt: summary(saved.pt),
+      en: summary(saved.en),
+      warnings: [saved.pt, saved.en].flatMap((post) => articleWarnings(post, all)),
+    },
+  ];
+}
+
+/** Artigo no formato que `publishArticle` recebe, para ler, alterar e devolver. */
+function articleSource(post) {
+  const markdown = sectionsToMarkdown(post.sections);
+  const plain = (post.sections || []).map((s) => ({ ...s, paragraphs: s.paragraphs || [] }));
+  return {
+    title: post.title,
+    description: post.description,
+    tags: post.tags,
+    seoTitle: post.seoTitle,
+    seoDescription: post.seoDescription,
+    slug: post.slug,
+    markdown,
+    // false: feito no editor visual com algo que o Markdown não representa. Reenviar muda o artigo.
+    lossless: isDeepStrictEqual(markdownToSections(markdown), JSON.parse(JSON.stringify(plain))),
+  };
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -336,25 +507,31 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-function readJsonBody(req, limit = 8 * 1024 * 1024) {
+function readBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let size = 0;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > limit) {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size > limit) {
         reject(new Error('Payload too large'));
         req.destroy();
       }
     });
-    req.on('end', () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        reject(new Error('Invalid JSON'));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readJsonBody(req, limit) {
+  // Decodifica só no fim: um acento pode chegar dividido entre dois pedaços do corpo.
+  const raw = (await readBody(req, limit)).toString('utf-8');
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error('Invalid JSON');
+  }
 }
 
 function escapeXml(str) {
@@ -485,15 +662,61 @@ function buildPostListHtml(posts, isEn) {
     .join('');
 }
 
-async function renderBlogList(lang) {
+/** Mesmo valor de POSTS_PER_PAGE em frontend/src/data/posts.ts. */
+const POSTS_PER_PAGE = 5;
+const pageCountOf = (posts) => Math.max(1, Math.ceil(posts.length / POSTS_PER_PAGE));
+
+function buildPaginationHtml(page, pageCount, isEn) {
+  if (pageCount < 2) return '';
+  const base = isEn ? '/en/blog' : '/blog';
+  const link = (n, label, attrs = '') =>
+    `<a class="page-link" href="${n === 1 ? base : `${base}?page=${n}`}"${attrs}>${label}</a>`;
+  const numbers = Array.from({ length: pageCount }, (_, i) => i + 1).map((n) =>
+    link(n, `${isEn ? 'Page' : 'Página'} ${n}`, n === page ? ' aria-current="page"' : ''),
+  );
+  return `<nav class="pagination" aria-label="${isEn ? 'Article pages' : 'Páginas de artigos'}">${[
+    page > 1 ? link(page - 1, isEn ? '← Previous page' : '← Página anterior') : '',
+    ...numbers,
+    page < pageCount ? link(page + 1, isEn ? 'Next page →' : 'Próxima página →') : '',
+  ].join('')}</nav>`;
+}
+
+/** Cada página da lista tem título, descrição, canonical e hreflang próprios. */
+function pagedHead(html, { page, pageCount, isEn, hasAlternate }) {
+  const url = `${SITE_URL}${isEn ? '/en/blog' : '/blog'}`;
+  const suffix = isEn ? ` — Page ${page}` : ` — Página ${page}`;
+  const intro = isEn ? `Page ${page} of ${pageCount}. ` : `Página ${page} de ${pageCount}. `;
+  return html
+    .replace('</title>', () => `${suffix}</title>`)
+    .replace(/(<meta (?:property="og:title"|name="twitter:title") content="[^"]*)"/g, (_, head) => `${head}${suffix}"`)
+    .replace(
+      /(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")/g,
+      (_, head) => `${head}${intro}`,
+    )
+    .replace(`<link rel="canonical" href="${url}"`, `<link rel="canonical" href="${url}?page=${page}"`)
+    .replace(`<meta property="og:url" content="${url}"`, `<meta property="og:url" content="${url}?page=${page}"`)
+    .replace(/\s*<link rel="alternate" hreflang="[^"]*" href="([^"]*)" \/>/g, (tag, href) =>
+      hasAlternate ? tag.replace(href, `${href}?page=${page}`) : '',
+    );
+}
+
+/** HTML da página pedida, ou null quando ela não existe. */
+async function renderBlogList(lang, page = 1) {
   const isEn = lang === 'en';
-  const page = await getFrontendPage(isEn ? '/en/blog/index.html' : '/blog/index.html');
-  const posts = readPosts()
-    .map((p) => ({ ...p, lang: normalizeLang(p) }))
-    .filter((p) => p.lang === lang);
+  const allPosts = readPosts().map((p) => ({ ...p, lang: normalizeLang(p) }));
+  const posts = allPosts.filter((p) => p.lang === lang);
+  const pageCount = pageCountOf(posts);
+  if (page > pageCount) return null;
+  const shell = await getFrontendPage(isEn ? '/en/blog/index.html' : '/blog/index.html');
+  const hasAlternate = page <= pageCountOf(allPosts.filter((p) => p.lang !== lang));
+  const html = page === 1 ? shell : pagedHead(shell, { page, pageCount, isEn, hasAlternate });
+  const shown = posts.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
   // Function replacers throughout: post text may contain "$$", which a string replacement eats.
-  return page
-    .replace(/<p class="post-meta" role="status">[^<]*<\/p>/, () => buildPostListHtml(posts, isEn))
+  return html
+    .replace(
+      /<p class="post-meta" role="status">[^<]*<\/p>/,
+      () => buildPostListHtml(shown, isEn) + buildPaginationHtml(page, pageCount, isEn),
+    )
     .replace('</body>', () => `${initialDataScript({ lang, posts })}</body>`);
 }
 
@@ -927,15 +1150,6 @@ ${items}
 `;
 }
 
-function slugifyEn(text) {
-  return String(text || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 // Overridable so tests can point at a fake API without waiting between attempts.
 const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com';
 const GEMINI_RETRY_MS = Number(process.env.GEMINI_RETRY_MS || 2000);
@@ -1067,7 +1281,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
 
   return {
     usedModel,
-    slug: slugifyEn(parsed?.slug || translatedTitle) || 'english-article',
+    slug: slugify(parsed?.slug || translatedTitle) || 'english-article',
     title: translatedTitle,
     seoTitle: typeof parsed?.seoTitle === 'string' ? parsed.seoTitle.trim() : '',
     description:
@@ -1097,6 +1311,21 @@ function sendCacheable(req, res, type, cache, body) {
   return res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+function sendNotFoundPage(req, res, template, isEn, { name, lead }) {
+  const head = [
+    `<title>${name} — Wescley Júnior</title>`,
+    '<meta name="robots" content="noindex, follow" />',
+  ].join('\n    ');
+  const actions = isEn
+    ? '<a href="/en/blog" class="btn btn-primary">Back to blog</a><a href="/en" class="btn btn-secondary">Home page</a>'
+    : '<a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a>';
+  const body = `<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">${isEn ? '404 Error' : 'Erro 404'} · ${name}</p><h1>${name}</h1><p class="lead">${lead}</p><div class="hero-actions">${actions}</div></section></div></main>`;
+  let html = template.replace('<!--app-head-->', head).replace('<!--app-html-->', body);
+  if (isEn) html = html.replace('<html lang="pt-BR">', '<html lang="en">');
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(req.method === 'HEAD' ? undefined : html);
+}
+
 async function handleRequest(req, res) {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = reqUrl.pathname;
@@ -1122,7 +1351,21 @@ async function handleRequest(req, res) {
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/blog' || pathname === '/en/blog')) {
-    const html = await renderBlogList(pathname === '/blog' ? 'pt-BR' : 'en');
+    const isEn = pathname === '/en/blog';
+    const pageParam = reqUrl.searchParams.get('page');
+    if (pageParam === '1') {
+      // A primeira página tem um endereço só.
+      reqUrl.searchParams.delete('page');
+      res.writeHead(301, { Location: `${pathname}${reqUrl.search}` });
+      return res.end();
+    }
+    const page = pageParam === null ? 1 : /^[1-9]\d{0,5}$/.test(pageParam) ? Number(pageParam) : Infinity;
+    const html = await renderBlogList(isEn ? 'en' : 'pt-BR', page);
+    if (html === null) {
+      return sendNotFoundPage(req, res, await getFrontendPage('/blog-template.html'), isEn, isEn
+        ? { name: 'Page not found', lead: 'This page of the article list does not exist.' }
+        : { name: 'Página não encontrada', lead: 'Esta página da lista de artigos não existe.' });
+    }
     return sendCacheable(req, res, 'text/html; charset=utf-8', 'no-cache', html);
   }
 
@@ -1176,24 +1419,9 @@ async function handleRequest(req, res) {
         return res.end();
       }
 
-      const notFoundHead = [
-        `<title>${isEnRoute ? 'Article not found — Wescley Júnior' : 'Artigo não encontrado — Wescley Júnior'}</title>`,
-        '<meta name="robots" content="noindex, follow" />',
-      ].join('\n    ');
-      const notFoundBody = isEnRoute
-        ? '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">404 Error · Article not found</p><h1>Article not found</h1><p class="lead">The requested article does not exist or has been moved.</p><div class="hero-actions"><a href="/en/blog" class="btn btn-primary">Back to blog</a><a href="/en" class="btn btn-secondary">Home page</a></div></section></div></main>'
-        : '<main data-ssr-fallback="true" class="page-not-found"><div class="container"><section class="not-found-card page-header"><p class="eyebrow">Erro 404 · Artigo não encontrado</p><h1>Artigo não encontrado</h1><p class="lead">O artigo solicitado não existe ou foi movido.</p><div class="hero-actions"><a href="/blog" class="btn btn-primary">Voltar para o blog</a><a href="/" class="btn btn-secondary">Página inicial</a></div></section></div></main>';
-      let html = template
-        .replace('<!--app-head-->', notFoundHead)
-        .replace('<!--app-html-->', notFoundBody);
-      if (isEnRoute) {
-        html = html.replace('<html lang="pt-BR">', '<html lang="en">');
-      }
-      res.writeHead(404, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-      });
-      return res.end(req.method === 'HEAD' ? undefined : html);
+      return sendNotFoundPage(req, res, template, isEnRoute, isEnRoute
+        ? { name: 'Article not found', lead: 'The requested article does not exist or has been moved.' }
+        : { name: 'Artigo não encontrado', lead: 'O artigo solicitado não existe ou foi movido.' });
     } catch (err) {
       console.error('[blog-api] error rendering blog post HTML:', err);
       // Falha passageira: 503 pede ao rastreador para voltar depois.
@@ -1297,14 +1525,23 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/studio/uploads') {
     if (!requireStudio(req, res)) return;
     try {
-      const body = await readJsonBody(req);
-      const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
-      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) {
-        return sendJson(res, 400, { error: 'Formato de imagem inválido (use PNG, JPG, WEBP ou GIF).' });
+      // O Studio manda JSON com a imagem em base64; por requisição dá para mandar o próprio arquivo.
+      const direct = String(req.headers['content-type'] || '').match(/^image\/(png|jpeg|jpg|webp|gif)$/);
+      let match = direct;
+      let buffer;
+      if (direct) {
+        buffer = await readBody(req);
+        if (!readImageSize(buffer)) return sendJson(res, 400, { error: 'O arquivo enviado não é uma imagem válida.' });
+      } else {
+        const body = await readJsonBody(req);
+        const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
+        match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+        if (!match) {
+          return sendJson(res, 400, { error: 'Formato de imagem inválido (use PNG, JPG, WEBP ou GIF).' });
+        }
+        buffer = Buffer.from(match[2], 'base64');
       }
       const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-      const buffer = Buffer.from(match[2], 'base64');
       if (buffer.length > 5 * 1024 * 1024) {
         return sendJson(res, 400, { error: 'Imagem excede 5 MB.' });
       }
@@ -1372,6 +1609,28 @@ async function handleRequest(req, res) {
     }
   }
 
+  if (req.method === 'POST' && (pathname === '/api/studio/articles' || pathname === '/api/studio/articles/preview')) {
+    if (!requireStudio(req, res)) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+    }
+    return sendJson(res, ...publishArticle(body, pathname.endsWith('/preview')));
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/studio/articles/')) {
+    if (!requireStudio(req, res)) return;
+    const slug = decodeURIComponent(pathname.slice('/api/studio/articles/'.length));
+    const posts = readPosts();
+    const found = posts.find((p) => p.slug === slug || keyOf(p) === slug);
+    if (!found) return sendJson(res, 404, { error: `Nenhum artigo com o endereço "${slug}".` });
+    const version = (lang) => posts.find((p) => keyOf(p) === keyOf(found) && normalizeLang(p) === lang);
+    const [pt, en] = [version('pt-BR'), version('en')];
+    return sendJson(res, 200, { editing: keyOf(found), pt: pt && articleSource(pt), en: en && articleSource(en) });
+  }
+
   if (req.method === 'POST' && pathname === '/api/studio/posts/pair') {
     if (!requireStudio(req, res)) return;
     try {
@@ -1390,38 +1649,11 @@ async function handleRequest(req, res) {
       ) {
         return sendJson(res, 400, { error: 'Invalid PT/EN post pair payload' });
       }
-      const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
-      const existing = readPosts();
-      const drafts = [
-        { ...pt, lang: 'pt-BR', translationKey },
-        { ...en, lang: 'en', translationKey },
-      ];
-      for (const draft of drafts) {
-        const taken = findConflict(existing, draft, body.editing);
-        if (taken) return sendJson(res, 409, conflictError(taken));
-      }
-      const previous = drafts.map((draft) => findPrevious(existing, draft));
-      const results = drafts.map((draft, i) => {
-        const hasSibling = existing.some((p) => keyOf(p) === translationKey && normalizeLang(p) !== draft.lang);
-        return applyHistory(draft, previous[i], !previous[i] && hasSibling);
-      });
-      const [ptPost, enPost] = results.map((result) => result.post);
-
-      const filtered = existing.filter((p) => {
-        const pLang = normalizeLang(p);
-        if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
-        if (p.slug === enPost.slug && pLang === 'en') return false;
-        if (p.translationKey && p.translationKey === translationKey) return false;
-        return true;
-      });
-      filtered.unshift(enPost);
-      filtered.unshift(ptPost);
-      writePosts(filtered);
-
-      notifyIndexNow(results.flatMap((result, i) => changedUrls(result, previous[i])));
-      return sendJson(res, 200, { pt: ptPost, en: enPost });
+      const saved = savePair(pt, en, body.editing);
+      if (saved.conflict) return sendJson(res, 409, conflictError(saved.conflict));
+      return sendJson(res, 200, { pt: saved.pt, en: saved.en });
     } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+      return sendJson(res, err?.status || 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
   }
 
@@ -1450,7 +1682,7 @@ async function handleRequest(req, res) {
       notifyIndexNow(changedUrls(result, previous));
       return sendJson(res, 200, normalizedPost);
     } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+      return sendJson(res, err?.status || 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
   }
 
@@ -1494,11 +1726,16 @@ const server = http.createServer((req, res) => {
     const badRequest = err instanceof URIError || err?.code === 'ERR_INVALID_URL';
     if (!badRequest) console.error('[blog-api] unhandled request error:', err);
     if (res.headersSent) return res.destroy();
+    if (err instanceof PostsUnreadableError) {
+      res.setHeader('Retry-After', '120');
+      return sendJson(res, err.status, { error: err.message });
+    }
     sendJson(res, badRequest ? 400 : 500, { error: badRequest ? 'Bad request' : 'Internal Server Error' });
   });
 });
 
 ensureDataFile();
+backupPosts();
 setTimeout(retryPendingContacts, 15_000);
 setInterval(retryPendingContacts, 5 * 60 * 1000);
 server.listen(PORT, '0.0.0.0', () => {

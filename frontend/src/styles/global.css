@@ -653,6 +653,63 @@ h3 {
   border-color: var(--border-strong);
 }
 
+.blog-list,
+.studio-published {
+  scroll-margin-top: 90px;
+}
+
+.blog-list:focus,
+.studio-published:focus {
+  outline: none;
+}
+
+.studio-published {
+  margin-top: 3rem;
+}
+
+.studio-published .search-input {
+  margin-bottom: 0.75rem;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.studio-published .pagination {
+  margin-top: 1.5rem;
+}
+
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0.3rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.page-link:hover {
+  border-color: var(--border-strong);
+}
+
+.page-link[aria-current='page'] {
+  background: var(--text);
+  color: var(--accent-contrast);
+  border-color: var(--text);
+}
+
 .filter-pills {
   display: flex;
   flex-wrap: wrap;

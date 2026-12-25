@@ -324,3 +324,8 @@ test('páginas indexáveis permitem prévia grande de imagem', () => {
 test('página 404 leva para a home, os projetos e o blog', () => {
   for (const href of ['/', '/projetos', '/blog']) assert.ok(read('404.html').includes(`<a href="${href}" class="btn`), href);
 });
+
+test('servidor e navegador dividem a lista do blog no mesmo tamanho de página', () => {
+  const size = (file) => fs.readFileSync(path.join(root, file), 'utf-8').match(/POSTS_PER_PAGE = (\d+)/)[1];
+  assert.equal(size('src/data/posts.ts'), size('../blog-api/server.mjs'));
+});
