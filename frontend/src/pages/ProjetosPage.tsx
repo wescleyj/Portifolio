@@ -56,8 +56,16 @@ export function ProjetosPage() {
       </div>
 
       <section className="projects-grid" aria-label={isEn ? 'Project list' : 'Lista de projetos'}>
-        {visibleProjects.map((project) => (
+        {visibleProjects.map((project, index) => (
           <article key={project.slug} className="project-card compact">
+            <img
+              className="project-shot"
+              src={project.image.src}
+              alt={project.image.alt}
+              width={800}
+              height={500}
+              loading={index < 2 ? undefined : 'lazy'}
+            />
             <div className="project-card-body">
               <h2>
                 {findCaseStudy(project.slug) ? (

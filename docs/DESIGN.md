@@ -18,6 +18,7 @@ site. `frontend/public/og-image.svg` é o original editável do `og-image.png`.
 |---|---|---|
 | HTML pronto no servidor | Buscadores e robôs de IA leem o conteúdo sem executar JavaScript | Build em duas etapas (cliente e SSR) e `prerender.mjs` |
 | Blog renderizado pela blog-api, não no build | Publicar um artigo não exige commit nem deploy | O HTML do artigo é gerado duas vezes (blog-api e React): mude os dois juntos |
+| Página inicial passa pela blog-api | Os artigos recentes vão no HTML, sem novo deploy a cada artigo; se a API falhar, serve a do build | O bloco existe na blog-api e no React: mude os dois juntos |
 | `/blog` cai na página estática se a blog-api falhar | A lista continua respondendo durante um reinício | A página estática não traz os artigos |
 | Arquivos JSON em vez de banco | Um único autor e poucos artigos; o backup é copiar o volume | Não serve para várias instâncias da API |
 | Gravação em arquivo temporário e renomeação | Queda no meio da escrita não deixa o arquivo pela metade | Cada salvamento reescreve tudo |

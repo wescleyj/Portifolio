@@ -1745,3 +1745,51 @@ ul.tag-list {
     margin-bottom: 1rem;
   }
 }
+
+/* Imagens dos projetos */
+.project-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+}
+
+.project-card .project-shot {
+  margin-bottom: 1.25rem;
+}
+
+.project-figure {
+  max-width: 720px;
+  margin: 0 auto 2rem;
+}
+
+/* Os diagramas são preto e branco: nos temas escuros, inverter basta. */
+html[data-theme='dark'] .project-shot[src$='.svg'],
+html[data-high-contrast='true'] .project-shot[src$='.svg'] {
+  filter: invert(1);
+}
+
+.recent {
+  margin-top: 3rem;
+}
+
+/* Autor e data do artigo: quebra entre os itens, nunca no meio da data. */
+.page-blog-post .post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.6ch;
+}
+
+.page-blog-post .post-meta time {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .page-blog-post .post-meta > span:first-child {
+    flex-basis: 100%;
+  }
+
+  .page-blog-post .post-meta > span:nth-child(2) {
+    display: none;
+  }
+}

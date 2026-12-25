@@ -704,6 +704,31 @@ function buildPostListHtml(posts, isEn) {
     .join('');
 }
 
+/** Mesmo valor de RECENT_POSTS em frontend/src/data/posts.ts. */
+const RECENT_POSTS = 3;
+
+// O mesmo HTML é montado no navegador (RecentArticles em HomePage.tsx): mude os dois juntos.
+function buildRecentPostsHtml(posts, isEn) {
+  const base = isEn ? '/en/blog' : '/blog';
+  const items = posts
+    .map((post) => `<li><h3><a href="${escapeHtml(`${base}/${encodeURIComponent(post.slug)}`)}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.excerpt || post.description || '')}</p></li>`)
+    .join('');
+  return `<section class="featured recent" aria-labelledby="recent-heading"><h2 id="recent-heading">${isEn ? 'Recent articles' : 'Artigos recentes'}</h2><ul class="featured-list">${items}</ul><p><a href="${base}">${isEn ? 'See all articles' : 'Ver todos os artigos'}</a></p></section>`;
+}
+
+/** Página inicial pronta do build, com os artigos mais recentes no lugar do marcador. */
+async function renderHome(lang) {
+  const shell = await getFrontendPage(lang === 'en' ? '/en/index.html' : '/index.html');
+  const recent = readPosts()
+    .filter((p) => normalizeLang(p) === lang)
+    .slice(0, RECENT_POSTS)
+    .map((p) => ({ slug: p.slug, title: p.title, excerpt: p.excerpt || p.description || '' }));
+  if (!recent.length) return shell;
+  return shell
+    .replace('<div data-recent-posts="true"></div>', () => buildRecentPostsHtml(recent, lang === 'en'))
+    .replace('</body>', () => `${initialDataScript({ lang, recent })}</body>`);
+}
+
 /** Mesmo valor de POSTS_PER_PAGE em frontend/src/data/posts.ts. */
 const POSTS_PER_PAGE = 5;
 const pageCountOf = (posts) => Math.max(1, Math.ceil(posts.length / POSTS_PER_PAGE));
@@ -1121,13 +1146,13 @@ function buildSitemapXml(posts, routes) {
       (url) => `    <image:image><image:loc>${escapeXml(url)}</image:loc></image:image>`,
     );
     return [ptLoc, enLoc].map((loc) => {
-      // The blog index changes whenever an article does.
+      // The blog index changes whenever an article does, and the home page whenever one is published.
       const pageDate = loc === enLoc ? pair.lastmodEn || pair.lastmod : pair.lastmod;
       const lastmod =
-        pair.pt === '/blog'
+        pair.pt === '/blog' || pair.pt === '/'
           ? posts
               .filter((p) => normalizeLang(p) === (loc === enLoc ? 'en' : 'pt-BR'))
-              .map((p) => String(p.dateModified || p.datePublished || ''))
+              .map((p) => String((pair.pt === '/blog' && p.dateModified) || p.datePublished || ''))
               .reduce((a, b) => (b > a ? b : a), pageDate || '')
           : pageDate;
       return `  <url>
@@ -1391,6 +1416,18 @@ async function handleRequest(req, res) {
   if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/en/rss.xml') {
     const rss = buildRssXml(readPosts(), 'en');
     return sendCacheable(req, res, 'application/rss+xml; charset=utf-8', 'public, max-age=300', rss);
+  }
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/' || pathname === '/en')) {
+    try {
+      const html = await renderHome(pathname === '/en' ? 'en' : 'pt-BR');
+      return sendCacheable(req, res, 'text/html; charset=utf-8', 'no-cache', html);
+    } catch (err) {
+      // O nginx serve a página estática no 503.
+      console.error('[blog-api] error rendering home:', err);
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '120' });
+      return res.end('Service Unavailable');
+    }
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && (pathname === '/blog' || pathname === '/en/blog')) {
