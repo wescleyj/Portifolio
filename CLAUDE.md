@@ -13,7 +13,6 @@ Site completo local e testes de quebra: skill `/verify`.
 ## Convenções
 - Merge na `main` faz deploy. Mude por pull request.
 - Mudou o texto de uma página: `cd frontend && npm run lastmod` e commit do `content-dates.json`.
-- `portifolio` (grafia antiga) segue em Docker, deploy e VPS: não renomear sem planejar.
 - Página nova segue a skill de SEO e GEO.
 - Não criar nem propor artigos novos sem o dono pedir.
 

@@ -29,7 +29,7 @@ const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a5
 const SITE_URL = 'https://wescley.dev';
 const INDEXNOW_URL = process.env.INDEXNOW_URL || 'https://api.indexnow.org/indexnow';
 
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://portifolio';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://portfolio';
 const TEMPLATE_CACHE_TTL_MS = 60_000;
 const pageCache = new Map();
 
