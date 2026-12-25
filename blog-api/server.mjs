@@ -641,10 +641,10 @@ function findPostProjects(routes, post) {
 }
 
 /** Static pages built by the frontend, used as shells for server rendering. */
-async function getFrontendPage(pagePath) {
+async function getFrontendPage(pagePath, ttl = TEMPLATE_CACHE_TTL_MS) {
   const now = Date.now();
   const cached = pageCache.get(pagePath);
-  if (cached && now - cached.fetchedAt < TEMPLATE_CACHE_TTL_MS) return cached.html;
+  if (cached && now - cached.fetchedAt < ttl) return cached.html;
   try {
     const res = await fetch(`${FRONTEND_URL}${pagePath}`, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`Failed to fetch ${pagePath}: HTTP ${res.status}`);
@@ -718,7 +718,8 @@ function buildRecentPostsHtml(posts, isEn) {
 
 /** Página inicial pronta do build, com os artigos mais recentes no lugar do marcador. */
 async function renderHome(lang) {
-  const shell = await getFrontendPage(lang === 'en' ? '/en/index.html' : '/index.html');
+  // Sem cache: logo após um deploy, um molde antigo apontaria para arquivos que já não existem.
+  const shell = await getFrontendPage(lang === 'en' ? '/en/index.html' : '/index.html', 0);
   const recent = readPosts()
     .filter((p) => normalizeLang(p) === lang)
     .slice(0, RECENT_POSTS)
