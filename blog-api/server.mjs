@@ -5,6 +5,7 @@ import http from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { blogLinks, buildPost, markdownToSections, sectionsToMarkdown, slugify } from './articles.mjs';
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || '/data/posts.json';
@@ -381,6 +382,121 @@ function changedUrls({ post, changed }, previous) {
   return urls;
 }
 
+/** Salva o par de idiomas. Com `dryRun`, só diz o que aconteceria. */
+function savePair(pt, en, editing, dryRun = false) {
+  const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
+  const existing = readPosts();
+  const drafts = [
+    { ...pt, lang: 'pt-BR', translationKey },
+    { ...en, lang: 'en', translationKey },
+  ];
+  for (const draft of drafts) {
+    const taken = findConflict(existing, draft, editing);
+    if (taken) return { conflict: taken };
+  }
+  const previous = drafts.map((draft) => findPrevious(existing, draft));
+  const results = drafts.map((draft, i) => {
+    const hasSibling = existing.some((p) => keyOf(p) === translationKey && normalizeLang(p) !== draft.lang);
+    return applyHistory(draft, previous[i], !previous[i] && hasSibling);
+  });
+  const [ptPost, enPost] = results.map((result) => result.post);
+
+  const filtered = existing.filter((p) => {
+    const pLang = normalizeLang(p);
+    if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
+    if (p.slug === enPost.slug && pLang === 'en') return false;
+    if (p.translationKey && p.translationKey === translationKey) return false;
+    return true;
+  });
+  filtered.unshift(enPost);
+  filtered.unshift(ptPost);
+  if (!dryRun) writePosts(filtered);
+
+  const changed = results.flatMap((result, i) => changedUrls(result, previous[i]));
+  if (!dryRun) notifyIndexNow(changed);
+  return { pt: ptPost, en: enPost, changed };
+}
+
+const publicUrl = (post) => `${SITE_URL}${postPath(post)}`;
+
+/** O que a conversão não resolve sozinha e só o servidor sabe: imagens e links que não existem. */
+function articleWarnings(post, posts) {
+  const name = post.lang === 'en' ? 'en' : 'pt';
+  const warnings = [];
+  for (const { image } of post.sections || []) {
+    const file = image?.url.match(/^(?:https:\/\/wescley\.dev)?\/api\/uploads\/([a-zA-Z0-9._-]+)$/)?.[1];
+    if (file && !fs.existsSync(path.join(UPLOADS_DIR, file))) warnings.push(`${name}: imagem não encontrada (${image.url})`);
+  }
+  for (const link of blogLinks(post)) {
+    const target = posts.find((p) => p.slug === link.slug && normalizeLang(p) === link.lang);
+    if (!target) warnings.push(`${name}: link para artigo que não existe (${link.url})`);
+    else if (link.lang !== post.lang) {
+      const sibling = findSiblingPost(posts, target);
+      warnings.push(`${name}: link para o outro idioma (${link.url})${sibling ? `; use ${publicUrl(sibling)}` : ''}`);
+    }
+  }
+  return warnings;
+}
+
+/** Publica ou edita um artigo escrito em Markdown. Devolve [status, resposta]. */
+function publishArticle(body, dryRun) {
+  const posts = readPosts();
+  const unknown = Object.keys(body || {}).filter((key) => !['pt', 'en', 'editing'].includes(key));
+  if (unknown.length) return [400, { error: `Campo desconhecido: ${unknown.join(', ')}. Use pt, en e editing.` }];
+
+  const { editing } = body || {};
+  const current = editing && posts.find((p) => p.slug === editing || keyOf(p) === editing);
+  if (editing && !current) return [404, { error: `Nenhum artigo com o endereço "${editing}" para editar.` }];
+  const published = (lang) => current && posts.find((p) => keyOf(p) === keyOf(current) && normalizeLang(p) === lang);
+
+  const pt = buildPost(body?.pt, 'pt-BR', published('pt-BR'));
+  const en = buildPost(body?.en, 'en', published('en'));
+  const errors = [...pt.errors, ...en.errors];
+  if (errors.length) return [400, { error: `Nada foi salvo. ${errors.join('; ')}`, errors }];
+
+  const translationKey = current ? keyOf(current) : pt.post.slug;
+  const saved = savePair({ ...pt.post, translationKey }, { ...en.post, translationKey }, current && translationKey, dryRun);
+  if (saved.conflict) return [409, conflictError(saved.conflict)];
+  const summary = (post) => ({
+    url: publicUrl(post),
+    slug: post.slug,
+    title: post.title,
+    datePublished: post.datePublished,
+    dateModified: post.dateModified,
+    readTime: post.readTime,
+    sections: (post.sections || []).map((s) => s.heading || '(sem subtítulo)'),
+    images: (post.sections || []).filter((s) => s.image).length,
+    changed: saved.changed.includes(publicUrl(post)),
+  });
+  const all = [saved.pt, saved.en, ...posts];
+  return [
+    200,
+    {
+      saved: !dryRun,
+      pt: summary(saved.pt),
+      en: summary(saved.en),
+      warnings: [saved.pt, saved.en].flatMap((post) => articleWarnings(post, all)),
+    },
+  ];
+}
+
+/** Artigo no formato que `publishArticle` recebe, para ler, alterar e devolver. */
+function articleSource(post) {
+  const markdown = sectionsToMarkdown(post.sections);
+  const plain = (post.sections || []).map((s) => ({ ...s, paragraphs: s.paragraphs || [] }));
+  return {
+    title: post.title,
+    description: post.description,
+    tags: post.tags,
+    seoTitle: post.seoTitle,
+    seoDescription: post.seoDescription,
+    slug: post.slug,
+    markdown,
+    // false: feito no editor visual com algo que o Markdown não representa. Reenviar muda o artigo.
+    lossless: isDeepStrictEqual(markdownToSections(markdown), JSON.parse(JSON.stringify(plain))),
+  };
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -391,25 +507,31 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-function readJsonBody(req, limit = 8 * 1024 * 1024) {
+function readBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let size = 0;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > limit) {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size > limit) {
         reject(new Error('Payload too large'));
         req.destroy();
       }
     });
-    req.on('end', () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        reject(new Error('Invalid JSON'));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readJsonBody(req, limit) {
+  // Decodifica só no fim: um acento pode chegar dividido entre dois pedaços do corpo.
+  const raw = (await readBody(req, limit)).toString('utf-8');
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error('Invalid JSON');
+  }
 }
 
 function escapeXml(str) {
@@ -1010,15 +1132,6 @@ ${items}
 `;
 }
 
-function slugifyEn(text) {
-  return String(text || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 // Overridable so tests can point at a fake API without waiting between attempts.
 const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com';
 const GEMINI_RETRY_MS = Number(process.env.GEMINI_RETRY_MS || 2000);
@@ -1150,7 +1263,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
 
   return {
     usedModel,
-    slug: slugifyEn(parsed?.slug || translatedTitle) || 'english-article',
+    slug: slugify(parsed?.slug || translatedTitle) || 'english-article',
     title: translatedTitle,
     seoTitle: typeof parsed?.seoTitle === 'string' ? parsed.seoTitle.trim() : '',
     description:
@@ -1393,14 +1506,23 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/studio/uploads') {
     if (!requireStudio(req, res)) return;
     try {
-      const body = await readJsonBody(req);
-      const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
-      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) {
-        return sendJson(res, 400, { error: 'Formato de imagem inválido (use PNG, JPG, WEBP ou GIF).' });
+      // O Studio manda JSON com a imagem em base64; por requisição dá para mandar o próprio arquivo.
+      const direct = String(req.headers['content-type'] || '').match(/^image\/(png|jpeg|jpg|webp|gif)$/);
+      let match = direct;
+      let buffer;
+      if (direct) {
+        buffer = await readBody(req);
+        if (!readImageSize(buffer)) return sendJson(res, 400, { error: 'O arquivo enviado não é uma imagem válida.' });
+      } else {
+        const body = await readJsonBody(req);
+        const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
+        match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+        if (!match) {
+          return sendJson(res, 400, { error: 'Formato de imagem inválido (use PNG, JPG, WEBP ou GIF).' });
+        }
+        buffer = Buffer.from(match[2], 'base64');
       }
       const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-      const buffer = Buffer.from(match[2], 'base64');
       if (buffer.length > 5 * 1024 * 1024) {
         return sendJson(res, 400, { error: 'Imagem excede 5 MB.' });
       }
@@ -1467,6 +1589,28 @@ async function handleRequest(req, res) {
     }
   }
 
+  if (req.method === 'POST' && (pathname === '/api/studio/articles' || pathname === '/api/studio/articles/preview')) {
+    if (!requireStudio(req, res)) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+    }
+    return sendJson(res, ...publishArticle(body, pathname.endsWith('/preview')));
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/studio/articles/')) {
+    if (!requireStudio(req, res)) return;
+    const slug = decodeURIComponent(pathname.slice('/api/studio/articles/'.length));
+    const posts = readPosts();
+    const found = posts.find((p) => p.slug === slug || keyOf(p) === slug);
+    if (!found) return sendJson(res, 404, { error: `Nenhum artigo com o endereço "${slug}".` });
+    const version = (lang) => posts.find((p) => keyOf(p) === keyOf(found) && normalizeLang(p) === lang);
+    const [pt, en] = [version('pt-BR'), version('en')];
+    return sendJson(res, 200, { editing: keyOf(found), pt: pt && articleSource(pt), en: en && articleSource(en) });
+  }
+
   if (req.method === 'POST' && pathname === '/api/studio/posts/pair') {
     if (!requireStudio(req, res)) return;
     try {
@@ -1485,36 +1629,9 @@ async function handleRequest(req, res) {
       ) {
         return sendJson(res, 400, { error: 'Invalid PT/EN post pair payload' });
       }
-      const translationKey = String(pt.translationKey || en.translationKey || pt.slug).trim();
-      const existing = readPosts();
-      const drafts = [
-        { ...pt, lang: 'pt-BR', translationKey },
-        { ...en, lang: 'en', translationKey },
-      ];
-      for (const draft of drafts) {
-        const taken = findConflict(existing, draft, body.editing);
-        if (taken) return sendJson(res, 409, conflictError(taken));
-      }
-      const previous = drafts.map((draft) => findPrevious(existing, draft));
-      const results = drafts.map((draft, i) => {
-        const hasSibling = existing.some((p) => keyOf(p) === translationKey && normalizeLang(p) !== draft.lang);
-        return applyHistory(draft, previous[i], !previous[i] && hasSibling);
-      });
-      const [ptPost, enPost] = results.map((result) => result.post);
-
-      const filtered = existing.filter((p) => {
-        const pLang = normalizeLang(p);
-        if (p.slug === ptPost.slug && pLang === 'pt-BR') return false;
-        if (p.slug === enPost.slug && pLang === 'en') return false;
-        if (p.translationKey && p.translationKey === translationKey) return false;
-        return true;
-      });
-      filtered.unshift(enPost);
-      filtered.unshift(ptPost);
-      writePosts(filtered);
-
-      notifyIndexNow(results.flatMap((result, i) => changedUrls(result, previous[i])));
-      return sendJson(res, 200, { pt: ptPost, en: enPost });
+      const saved = savePair(pt, en, body.editing);
+      if (saved.conflict) return sendJson(res, 409, conflictError(saved.conflict));
+      return sendJson(res, 200, { pt: saved.pt, en: saved.en });
     } catch (err) {
       return sendJson(res, err?.status || 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
