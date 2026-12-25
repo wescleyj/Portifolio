@@ -21,6 +21,9 @@ const STUDIO_USERS = (process.env.STUDIO_USERS || '')
   .split(',')
   .map((u) => u.trim())
   .filter(Boolean);
+// Shared with Caddy: proves a studio request came through the forward auth, not just from inside
+// the Docker networks. Empty turns the check off, so the deploy never locks the studio by itself.
+const STUDIO_PROXY_SECRET = (process.env.STUDIO_PROXY_SECRET || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '82e67b1f7f804861a9f667f8afd6a583';
 const SITE_URL = 'https://wescley.dev';
@@ -299,10 +302,17 @@ function retryPendingContacts() {
   })();
 }
 
+/** Hashing first gives timingSafeEqual two buffers of the same size. */
+function fromStudioProxy(req) {
+  if (!STUDIO_PROXY_SECRET) return true;
+  const digest = (v) => createHash('sha256').update(String(v ?? '')).digest();
+  return crypto.timingSafeEqual(digest(req.headers['x-studio-proxy']), digest(STUDIO_PROXY_SECRET));
+}
+
 /** Answers 401/403 itself and returns false when the request may not use the studio. */
 function requireStudio(req, res) {
   const user = req.headers['x-authentik-username'];
-  if (typeof user !== 'string' || !STUDIO_USERS.includes(user)) {
+  if (!fromStudioProxy(req) || typeof user !== 'string' || !STUDIO_USERS.includes(user)) {
     sendJson(res, 401, { error: 'Unauthorized' });
     return false;
   }
@@ -1242,11 +1252,10 @@ async function callGemini(model, apiKey, body) {
   }
 }
 
-async function translatePostWithGemini({ apiKey, model, post }) {
-  const effectiveKey = String(apiKey || GEMINI_API_KEY || '').trim();
-  if (!effectiveKey) {
+async function translatePostWithGemini({ model, post }) {
+  if (!GEMINI_API_KEY) {
     throw new Error(
-      'Chave API do Google AI Studio não configurada. Informe a chave no Studio ou defina GEMINI_API_KEY no servidor.',
+      'Chave API do Google AI Studio não configurada. Defina GEMINI_API_KEY no .env do servidor.',
     );
   }
   const effectiveModel = String(model || GEMINI_DEFAULT_MODEL).trim();
@@ -1292,7 +1301,7 @@ async function translatePostWithGemini({ apiKey, model, post }) {
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(inputPayload) }] }],
     generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
   });
-  const { apiRes, usedModel } = await callGemini(effectiveModel, effectiveKey, requestBody);
+  const { apiRes, usedModel } = await callGemini(effectiveModel, GEMINI_API_KEY, requestBody);
 
   const apiData = await apiRes.json().catch(() => ({}));
   if (!apiRes.ok) {
@@ -1574,7 +1583,8 @@ async function handleRequest(req, res) {
 
   if (req.method === 'GET' && pathname === '/api/studio/me') {
     if (!requireStudio(req, res)) return;
-    return sendJson(res, 200, { ok: true });
+    // Says which protections are configured, never the values.
+    return sendJson(res, 200, { ok: true, proxySecret: Boolean(STUDIO_PROXY_SECRET), gemini: Boolean(GEMINI_API_KEY) });
   }
 
   if (req.method === 'GET' && pathname.startsWith('/api/uploads/')) {
@@ -1682,7 +1692,6 @@ async function handleRequest(req, res) {
     try {
       const body = await readJsonBody(req);
       const translated = await translatePostWithGemini({
-        apiKey: body?.apiKey,
         model: body?.model,
         post: body?.post,
       });
@@ -1829,4 +1838,5 @@ setTimeout(retryPendingContacts, 15_000);
 setInterval(retryPendingContacts, 5 * 60 * 1000);
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[blog-api] listening on :${PORT}`);
+  if (!STUDIO_PROXY_SECRET) console.warn('[blog-api] STUDIO_PROXY_SECRET vazio: o Studio confia só no cabeçalho do authentik');
 });

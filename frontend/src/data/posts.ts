@@ -193,7 +193,7 @@ export async function publishPostPair(
 }
 
 export async function translatePostApi(
-  payload: { apiKey?: string; model: string; post: TranslationPostInput },
+  payload: { model: string; post: TranslationPostInput },
 ): Promise<TranslatedPostOutput> {
   const res = await studioFetch('/api/studio/translate', {
     method: 'POST',

@@ -17,6 +17,7 @@ services:
     read_only: true
     environment:
       STUDIO_USERS: ${STUDIO_USERS:-wescley}
+      STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       CONTACT_FROM: ${CONTACT_FROM:-Contato wescley.dev <onboarding@resend.dev>}
@@ -46,16 +47,23 @@ services:
     labels:
       caddy_0: wescley.dev
       caddy_0.import: common_config
-      # "route" mantém esta ordem: descarta identidades forjadas, autentica o studio, repassa.
+      # "route" mantém esta ordem: descarta cabeçalhos forjados, autentica o studio, repassa.
       caddy_0.route.0_request_header: -X-Authentik-*
-      caddy_0.route.1_@studio.path: /_studio-wj9x4k2m /_studio-wj9x4k2m/* /api/studio/*
-      caddy_0.route.2_reverse_proxy: /outpost.goauthentik.io/* http://authentik-server:9000
-      caddy_0.route.3_forward_auth: "@studio http://authentik-server:9000"
-      caddy_0.route.3_forward_auth.uri: /outpost.goauthentik.io/auth/caddy
+      caddy_0.route.1_request_header: -X-Studio-Proxy
+      caddy_0.route.2_@studio.path: /_studio-wj9x4k2m /_studio-wj9x4k2m/* /api/studio/*
+      caddy_0.route.3_reverse_proxy: /outpost.goauthentik.io/* http://authentik-server:9000
+      caddy_0.route.4_forward_auth: "@studio http://authentik-server:9000"
+      caddy_0.route.4_forward_auth.uri: /outpost.goauthentik.io/auth/caddy
       # O authentik usa o primeiro IP deste header, que o visitante pode forjar
-      caddy_0.route.3_forward_auth.header_up: X-Forwarded-For {client_ip}
-      caddy_0.route.3_forward_auth.copy_headers: X-Authentik-Username
-      caddy_0.route.4_reverse_proxy: "{{upstreams 80}}"
+      caddy_0.route.4_forward_auth.header_up: X-Forwarded-For {client_ip}
+      caddy_0.route.4_forward_auth.copy_headers: X-Authentik-Username
+      # Só o studio leva o segredo que a blog-api confere. "unset" mantém a regra válida sem o .env.
+      # CF-Connecting-IP vira o IP que o Caddy conferiu: só vale o da Cloudflare quando vem dela.
+      caddy_0.route.5_reverse_proxy: "@studio {{upstreams 80}}"
+      caddy_0.route.5_reverse_proxy.header_up_0: X-Studio-Proxy ${STUDIO_PROXY_SECRET:-unset}
+      caddy_0.route.5_reverse_proxy.header_up_1: CF-Connecting-IP {client_ip}
+      caddy_0.route.6_reverse_proxy: "{{upstreams 80}}"
+      caddy_0.route.6_reverse_proxy.header_up: CF-Connecting-IP {client_ip}
       caddy_1: www.wescley.dev
       caddy_1.import: common_config
       caddy_1.redir: "https://wescley.dev{uri} permanent"

@@ -51,7 +51,7 @@ before(async () => {
   await new Promise((resolve) => indexnow.listen(3996, '127.0.0.1', resolve));
   await new Promise((resolve) => frontend.listen(3998, '127.0.0.1', resolve));
   proc = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
-    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5', INDEXNOW_URL: 'http://127.0.0.1:3996' },
+    env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', GEMINI_API_KEY: 'server-key', FRONTEND_URL: 'http://127.0.0.1:3998', DATA_FILE: path.join(dir, 'posts.json'), GEMINI_API_BASE: 'http://127.0.0.1:3997', GEMINI_RETRY_MS: '5', INDEXNOW_URL: 'http://127.0.0.1:3996' },
   });
   await new Promise((resolve) => proc.stdout.once('data', resolve));
 });
@@ -203,7 +203,9 @@ test('formulário de contato recusa corpo grande demais', async () => {
 
 test('translation retries an overloaded model, then uses the reserve model', async () => {
   const calls = [];
+  const keys = [];
   const gemini = http.createServer((req, res) => {
+    keys.push(req.headers['x-goog-api-key']);
     calls.push(req.url.split('/').pop().split(':')[0]);
     if (calls.at(-1) !== 'gemini-3.5-flash-lite') {
       res.writeHead(503, { 'Content-Type': 'application/json' });
@@ -215,12 +217,13 @@ test('translation retries an overloaded model, then uses the reserve model', asy
   const res = await fetch(`${BASE}/api/studio/translate`, {
     method: 'POST',
     headers: asOwner,
-    body: JSON.stringify({ apiKey: 'test-key', model: 'gemini-helium', post: { title: 'Olá', blocks: [] } }),
+    body: JSON.stringify({ apiKey: 'chave-do-navegador', model: 'gemini-helium', post: { title: 'Olá', blocks: [] } }),
   });
   const data = await res.json();
   gemini.close();
   assert.equal(res.status, 200);
   assert.equal(data.usedModel, 'gemini-3.5-flash-lite');
+  assert.deepEqual([...new Set(keys)], ['server-key']); // a chave mandada pelo navegador é ignorada
   assert.deepEqual(calls, ['gemini-helium', 'gemini-helium', 'gemini-helium', 'gemini-3.5-flash-lite']);
 });
 
@@ -515,3 +518,23 @@ test('home lists the three newest articles of its language', async () => {
   assert.ok(html.includes('id="initial-data"'));
 });
 
+test('com o segredo do proxy, o cabeçalho do authentik sozinho não abre o Studio', async () => {
+  const secret = 'a'.repeat(64);
+  const locked = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
+    env: { ...process.env, PORT: '3995', STUDIO_USERS: 'wescley', STUDIO_PROXY_SECRET: secret, DATA_FILE: path.join(dir, 'locked', 'posts.json') },
+  });
+  try {
+    await new Promise((resolve) => locked.stdout.once('data', resolve));
+    const call = (extra) => fetch('http://127.0.0.1:3995/api/studio/me', { headers: { 'X-Authentik-Username': 'wescley', ...extra } });
+    assert.equal((await call({})).status, 401);
+    assert.equal((await call({ 'X-Studio-Proxy': 'unset' })).status, 401);
+    assert.equal((await call({ 'X-Studio-Proxy': 'b'.repeat(64) })).status, 401);
+    const ok = await call({ 'X-Studio-Proxy': secret });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { ok: true, proxySecret: true, gemini: Boolean(process.env.GEMINI_API_KEY) });
+    const outsider = await fetch('http://127.0.0.1:3995/api/studio/me', { headers: { 'X-Studio-Proxy': secret } });
+    assert.equal(outsider.status, 401); // o segredo não vale como login
+  } finally {
+    locked.kill();
+  }
+});

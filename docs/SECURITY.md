@@ -23,10 +23,23 @@ ou injetar HTML; outro site tentando escrever usando o login do dono (CSRF).
 - O Caddy apaga todo `X-Authentik-*` de **toda** requisição antes de autenticar. Assim, um caminho
   que escape da regra de login chega sem identidade e recebe 401. A blog-api ainda confere o
   usuário em `STUDIO_USERS`.
+- O cabeçalho sozinho não basta: só nas rotas do Studio o Caddy acrescenta um segredo
+  (`X-Studio-Proxy`), e a blog-api o exige. Quem alcançar o nginx ou a blog-api pelas redes Docker
+  não o conhece. **Só vale com `STUDIO_PROXY_SECRET` no `.env` da VPS** (ver README); o
+  `/api/studio/me` diz se está ligado, em `proxySecret`.
+- O cabeçalho sozinho não basta: só nas rotas do Studio o Caddy acrescenta um segredo
+  (`X-Studio-Proxy`), e a blog-api o exige. Quem alcançar o nginx ou a blog-api pelas redes Docker
+  não o conhece. Vale quando `STUDIO_PROXY_SECRET` está no `.env` da VPS (ver README).
 - O Caddy também reescreve o `X-Forwarded-For` enviado ao authentik, porque o visitante poderia
   forjar o primeiro IP.
 - Escritas exigem `X-Studio: 1` e recusam `Sec-Fetch-Site` de outra origem: o login é um cookie,
   e outro site não consegue mandar esse cabeçalho sem um preflight, que nunca é aceito (CSRF).
+- O IP usado no limite de frequência é o que o Caddy conferiu: ele sobrescreve `CF-Connecting-IP`
+  e só aceita o do visitante quando a conexão vem da Cloudflare.
+- A chave do Gemini fica só no servidor; o Studio não a recebe nem a guarda.
+- O IP do limite de frequência é o que o Caddy conferiu: ele sobrescreve `CF-Connecting-IP` e só
+  aceita o do visitante quando a conexão vem da Cloudflare.
+- A chave do Gemini fica só no servidor; o Studio não a recebe nem a guarda.
 - O endereço difícil de adivinhar do Studio **não** é uma defesa; ele está neste repositório.
 
 **Entrada**
@@ -56,12 +69,3 @@ ou injetar HTML; outro site tentando escrever usando o login do dono (CSRF).
 
 ## Riscos aceitos
 Nenhum. A preferência do dono é o caminho mais seguro, mesmo que custe mais complexidade.
-
-## Pontos em aberto
-Não são riscos aceitos: faltam ser resolvidos.
-
-- A confiança no `X-Authentik-Username` depende do Caddy: quem alcançar o nginx ou a blog-api por
-  dentro das redes Docker da VPS pode forjá-lo.
-- O IP do limite de frequência vem de `CF-Connecting-IP`; quem acessar a VPS sem passar pela
-  Cloudflare pode forjá-lo, se o firewall permitir esse acesso (não verificado).
-- A chave do Gemini digitada no Studio fica no `localStorage` do navegador.
