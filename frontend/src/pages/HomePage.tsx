@@ -69,6 +69,9 @@ export function HomePage() {
             <Link to="/en/projects" className="btn btn-primary">
               View projects
             </Link>
+            <Link to="/en/contact" className="btn btn-secondary">
+              Contact
+            </Link>
             <Link to="/en/about" className="btn btn-secondary">
               Full biography
             </Link>
@@ -123,6 +126,9 @@ export function HomePage() {
         <div className="hero-actions">
           <Link to="/projetos" className="btn btn-primary">
             Ver projetos
+          </Link>
+          <Link to="/contato" className="btn btn-secondary">
+            Contato
           </Link>
           <Link to="/sobre" className="btn btn-secondary">
             Biografia completa
