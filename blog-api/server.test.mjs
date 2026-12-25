@@ -485,3 +485,22 @@ test('hreflang da página 2 só aparece quando ela existe nos dois idiomas', asy
     'hreflang="x-default" href="https://wescley.dev/blog?page=2"',
   ]);
 });
+
+test('artigo fora do formato é recusado e não derruba as páginas', async () => {
+  for (const extra of [{ tags: 'a,b' }, { sections: 'x' }, { sections: [null] }, { tags: [1] }, { title: ' ' }, { slug: 'a b' }, { slug: 'a/b' }]) {
+    assert.equal((await publish({ slug: 'ruim', title: 'Ruim', ...extra })).status, 400, JSON.stringify(extra));
+  }
+  const saved = await (await publish({ slug: 'sem-listas', title: 'Sem listas' })).json();
+  assert.deepEqual([saved.tags, saved.sections], [[], []]);
+  assert.equal((await fetch(`${BASE}/blog/sem-listas`)).status, 200);
+});
+
+test('contato com JSON inválido responde 400 em vez de cortar a conexão', async () => {
+  const res = await fetch(`${BASE}/api/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x' });
+  assert.equal(res.status, 400);
+});
+
+test('upload recusa arquivo que não é imagem de verdade', async () => {
+  const res = await fetch(`${BASE}/api/studio/uploads`, { method: 'POST', headers: asOwner, body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAAAAAA' }) });
+  assert.equal(res.status, 400);
+});

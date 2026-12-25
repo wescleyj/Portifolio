@@ -166,6 +166,8 @@ a:hover {
 .site-main {
   flex: 1;
   padding: 4rem 0 5rem;
+  /* Palavra ou endereço sem espaços quebra a linha em vez de sair cortado da tela. */
+  overflow-wrap: anywhere;
 }
 
 .eyebrow {
@@ -418,6 +420,7 @@ h3 {
 }
 
 .tag-list {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
@@ -883,12 +886,14 @@ h3 {
 }
 
 .studio-block {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 1.25rem;
 }
 
 .studio-block-header {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1753,4 +1758,10 @@ ul.tag-list {
 
 .assistant-ai .assistant-qa-form {
   justify-self: stretch;
+}
+
+/* Sem isto, um item flex não encolhe abaixo da maior palavra. */
+.tag,
+.studio-block-header > div:first-child {
+  min-width: 0;
 }

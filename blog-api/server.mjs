@@ -317,6 +317,48 @@ function requireStudio(req, res) {
   return true;
 }
 
+/** O que a leitura das páginas espera. Um artigo fora disto responderia 503, até em artigos vizinhos. */
+function checkPost(post) {
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const optionalText = (v) => v === undefined || v === null || typeof v === 'string';
+  const texts = (v) => Array.isArray(v) && v.every((item) => typeof item === 'string');
+  if (typeof post.title !== 'string' || !post.title.trim()) return 'title é obrigatório';
+  if (typeof post.slug !== 'string' || !post.slug.trim() || /[\s/?#%]/.test(post.slug)) {
+    return 'slug não pode ter espaço, /, ?, # ou %';
+  }
+  for (const field of ['seoTitle', 'description', 'seoDescription', 'excerpt', 'readTime', 'datePublished']) {
+    if (!optionalText(post[field])) return `${field} deve ser texto`;
+  }
+  if (post.tags !== undefined && !texts(post.tags)) return 'tags deve ser uma lista de textos';
+  if (post.sections === undefined) return null;
+  if (!Array.isArray(post.sections)) return 'sections deve ser uma lista';
+  const valid = post.sections.every(
+    (s) =>
+      isObject(s) &&
+      optionalText(s.heading) &&
+      optionalText(s.code) &&
+      (s.paragraphs === undefined || texts(s.paragraphs)) &&
+      (s.image === undefined || s.image === null || (isObject(s.image) && typeof s.image.url === 'string' && optionalText(s.image.alt))),
+  );
+  return valid ? null : 'sections tem um item fora do formato';
+}
+
+/** Listas ausentes viram listas vazias: o site percorre as três sem perguntar. */
+const withLists = (post) => ({
+  ...post,
+  tags: post.tags ?? [],
+  sections: (post.sections ?? []).map((s) => ({ ...s, paragraphs: s.paragraphs ?? [] })),
+});
+
+/** Os primeiros bytes de cada formato: o tipo declarado no envio não prova nada. */
+const startsWith = (buffer, hex) => buffer.subarray(0, hex.length / 2).toString('hex') === hex;
+const IMAGE_SIGNATURES = {
+  png: (b) => startsWith(b, '89504e470d0a1a0a'),
+  jpg: (b) => startsWith(b, 'ffd8ff'),
+  gif: (b) => startsWith(b, '47494638'),
+  webp: (b) => startsWith(b, '52494646') && b.subarray(8, 12).toString('latin1') === 'WEBP',
+};
+
 const CONTENT_FIELDS = ['slug', 'title', 'seoTitle', 'description', 'seoDescription', 'excerpt', 'tags', 'sections'];
 const contentOf = (post) => JSON.parse(JSON.stringify(CONTENT_FIELDS.map((field) => post[field] ?? null)));
 const todayInBrazil = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -1439,7 +1481,8 @@ async function handleRequest(req, res) {
     try {
       body = await readJsonBody(req, 32 * 1024);
     } catch (err) {
-      if (req.destroyed) return res.destroy();
+      // req.destroyed também é verdadeiro depois de um corpo lido até o fim.
+      if (req.socket.destroyed) return res.destroy();
       return sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON' });
     }
 
@@ -1545,6 +1588,9 @@ async function handleRequest(req, res) {
       if (buffer.length > 5 * 1024 * 1024) {
         return sendJson(res, 400, { error: 'Imagem excede 5 MB.' });
       }
+      if (!IMAGE_SIGNATURES[ext](buffer)) {
+        return sendJson(res, 400, { error: 'O arquivo não é uma imagem válida.' });
+      }
       fs.mkdirSync(UPLOADS_DIR, { recursive: true });
       const filename = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
       fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
@@ -1649,7 +1695,9 @@ async function handleRequest(req, res) {
       ) {
         return sendJson(res, 400, { error: 'Invalid PT/EN post pair payload' });
       }
-      const saved = savePair(pt, en, body.editing);
+      const invalid = checkPost(pt) || checkPost(en);
+      if (invalid) return sendJson(res, 400, { error: invalid });
+      const saved = savePair(withLists(pt), withLists(en), body.editing);
       if (saved.conflict) return sendJson(res, 409, conflictError(saved.conflict));
       return sendJson(res, 200, { pt: saved.pt, en: saved.en });
     } catch (err) {
@@ -1664,8 +1712,10 @@ async function handleRequest(req, res) {
       if (!post || typeof post.slug !== 'string' || !post.slug.trim() || typeof post.title !== 'string') {
         return sendJson(res, 400, { error: 'Invalid post payload' });
       }
+      const invalid = checkPost(post);
+      if (invalid) return sendJson(res, 400, { error: invalid });
       const lang = normalizeLang(post);
-      const { editing, ...fields } = post;
+      const { editing, ...fields } = withLists(post);
       const draft = { ...fields, lang, translationKey: post.translationKey || post.slug };
       const existing = readPosts();
       const taken = findConflict(existing, draft, editing);

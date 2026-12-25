@@ -1,0 +1,22 @@
+# Site local para o /verify: nginx e blog-api reais, dados descartáveis.
+# A blog-api fica numa rede sem saída: nada chega a e-mail, IndexNow, Gemini ou produção.
+name: portfolio-verify
+services:
+  blog-api:
+    build: ../../../blog-api
+    environment:
+      STUDIO_USERS: qa
+    volumes:
+      - dados:/data
+    networks: [interna]
+  portifolio:
+    build: ../../../frontend
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [blog-api]
+    networks: [interna, externa]
+volumes:
+  dados:
+networks:
+  interna:
+    internal: true
+  externa:
