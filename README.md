@@ -74,6 +74,8 @@ docker compose exec blog-api cp /data/posts.json /data/posts-danificado.json
 docker compose exec blog-api cp /data/backups/<arquivo> /data/posts.json
 ```
 
+Já o `contacts.json` (mensagens do formulário), se ficar danificado, é renomeado para `contacts.json.damaged-<data>` em vez de ser sobrescrito.
+
 Essas cópias ficam no mesmo volume: servem para arquivo danificado e exclusão por engano. Para a perda da VPS, vale o backup da própria VPS.
 
 ## CI/CD (GitHub Actions -> VPS)

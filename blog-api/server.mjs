@@ -171,30 +171,44 @@ function isContactRateLimited(ip) {
 
 /** Read persisted contact submissions from disk. */
 function readContacts() {
+  let raw;
   try {
-    if (!fs.existsSync(CONTACTS_FILE)) return [];
-    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf-8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    raw = fs.readFileSync(CONTACTS_FILE, 'utf-8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
   }
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // damaged: set aside below
+  }
+  // Keep the damaged file for recovery, so the next save cannot erase it and the form keeps working.
+  const aside = `${CONTACTS_FILE}.damaged-${Date.now()}`;
+  fs.renameSync(CONTACTS_FILE, aside);
+  console.error(`[contact] unreadable contacts file, kept at ${aside}`);
+  return [];
 }
 
 /** Atomically persist contact submissions to disk. */
 function writeContacts(list) {
   fs.mkdirSync(path.dirname(CONTACTS_FILE), { recursive: true });
-  const tmpFile = `${CONTACTS_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, CONTACTS_FILE);
+  writeFileAtomic(CONTACTS_FILE, JSON.stringify(list, null, 2));
 }
 
 function updateContactStatus(id, status, error, countAttempt = false) {
-  const list = readContacts();
-  const idx = list.findIndex((item) => item.id === id);
-  if (idx === -1) return;
-  const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
-  list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
-  writeContacts(list);
+  // Runs after the answer was sent: a disk error here must not take the process down.
+  try {
+    const list = readContacts();
+    const idx = list.findIndex((item) => item.id === id);
+    if (idx === -1) return;
+    const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
+    list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
+    writeContacts(list);
+  } catch (err) {
+    console.error(`[contact] id=${id} could not save status:`, err);
+  }
 }
 
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
@@ -267,7 +281,14 @@ async function forwardContactToFormSubmit(entry) {
 /** Retry anything not delivered yet; survives restarts because state lives in the data volume. */
 function retryPendingContacts() {
   const now = Date.now();
-  const pending = readContacts().filter(
+  let contacts;
+  try {
+    contacts = readContacts();
+  } catch (err) {
+    console.error('[contact] could not read pending messages:', err);
+    return;
+  }
+  const pending = contacts.filter(
     (c) =>
       c.status !== 'sent' &&
       (c.attempts || 0) < CONTACT_MAX_ATTEMPTS &&

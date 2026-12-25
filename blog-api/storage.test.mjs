@@ -16,7 +16,9 @@ async function withApi(t, prepare) {
   const file = path.join(dir, 'posts.json');
   const backups = path.join(dir, 'backups');
   prepare?.({ file, backups });
-  const proc = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {
+  // Nenhum teste pode mandar mensagem de verdade: o fetch da API falha sempre.
+  const offline = 'data:text/javascript,globalThis.fetch=async()=>{throw new Error("sem rede")}';
+  const proc = spawn(process.execPath, ['--import', offline, new URL('./server.mjs', import.meta.url).pathname], {
     env: { ...process.env, PORT: String(PORT), STUDIO_USERS: 'wescley', DATA_FILE: file, FRONTEND_URL: 'http://127.0.0.1:9', INDEXNOW_URL: 'http://127.0.0.1:9' },
   });
   t.after(async () => {
@@ -132,4 +134,36 @@ test('falha no backup não impede a publicação', async (t) => {
   });
   assert.equal((await save(article('novo'))).status, 200);
   assert.deepEqual(slugsIn(file), ['antigo', 'novo']);
+});
+
+const contact = () =>
+  fetch(`${BASE}/api/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Ana', email: 'ana@example.com', message: 'oi' }),
+  });
+const contactsIn = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'contacts.json'), 'utf-8')).map((c) => c.name);
+
+test('mensagem nova se junta às que já existiam', async (t) => {
+  const { file } = await withApi(t, ({ file }) => fs.writeFileSync(path.join(path.dirname(file), 'contacts.json'), '[{"id":"1","name":"Bia","status":"sent"}]'));
+  assert.equal((await contact()).status, 202);
+  assert.deepEqual(contactsIn(path.dirname(file)), ['Bia', 'Ana']);
+});
+
+for (const [name, content] of [['cortado no meio', '[{"name":"Bia","mess'], ['que não é uma lista', '{"name":"Bia"}']]) {
+  test(`contacts.json ${name}: o conteúdo é guardado à parte e a mensagem nova é aceita`, async (t) => {
+    const { file } = await withApi(t, ({ file }) => fs.writeFileSync(path.join(path.dirname(file), 'contacts.json'), content));
+    const dir = path.dirname(file);
+    assert.equal((await contact()).status, 202);
+    assert.deepEqual(contactsIn(dir), ['Ana']);
+    const aside = fs.readdirSync(dir).filter((n) => n.startsWith('contacts.json.damaged-'));
+    assert.equal(aside.length, 1);
+    assert.equal(fs.readFileSync(path.join(dir, aside[0]), 'utf-8'), content);
+  });
+}
+
+test('contacts.json que não dá para ler: o envio falha e a API segue de pé', async (t) => {
+  await withApi(t, ({ file }) => fs.mkdirSync(path.join(path.dirname(file), 'contacts.json')));
+  assert.equal((await contact()).status, 500);
+  assert.equal((await fetch(`${BASE}/api/health`)).status, 200);
 });
