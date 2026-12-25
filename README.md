@@ -56,10 +56,27 @@ Para criar a página de um projeto:
 Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste falha enquanto a data do sitemap estiver desatualizada. A data é por idioma: mudar só o texto em inglês muda só a URL em inglês.
 
 ```bash
-node --test blog-api/server.test.mjs
+node --test blog-api/server.test.mjs blog-api/storage.test.mjs
 node --test .github/scripts/indexnow-diff.test.mjs
 cd frontend && npm run build && npm test
 ```
+
+## Artigos: onde ficam e como restaurar
+
+Os artigos ficam em `/data/posts.json`, no volume `blog-data` da VPS, fora do git. Se o arquivo existir e não puder ser lido, a blog-api responde 503 e recusa salvar ou apagar, para não gravar por cima.
+
+A cada mudança, e quando a API inicia, uma cópia vai para `/data/backups` (ficam as 100 mais recentes). Para restaurar, na VPS:
+
+```bash
+cd /opt/portifolio
+docker compose exec blog-api ls /data/backups
+docker compose exec blog-api cp /data/posts.json /data/posts-danificado.json
+docker compose exec blog-api cp /data/backups/<arquivo> /data/posts.json
+```
+
+Já o `contacts.json` (mensagens do formulário), se ficar danificado, é renomeado para `contacts.json.damaged-<data>` em vez de ser sobrescrito.
+
+Essas cópias ficam no mesmo volume: servem para arquivo danificado e exclusão por engano. Para a perda da VPS, vale o backup da própria VPS.
 
 ## CI/CD (GitHub Actions -> VPS)
 

@@ -12,6 +12,8 @@ const CONTACTS_FILE = path.join(path.dirname(DATA_FILE), 'contacts.json');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'wescleyjnavarro@gmail.com';
 const FORMSUBMIT_ID = process.env.FORMSUBMIT_ID || '9a2a87ce4897424a2354206eb1eca498';
 const UPLOADS_DIR = path.join(path.dirname(DATA_FILE), 'uploads');
+const BACKUPS_DIR = path.join(path.dirname(DATA_FILE), 'backups');
+const BACKUPS_KEPT = 100;
 // authentik usernames allowed to publish. Caddy sets the header after forward auth
 // and strips whatever the visitor sends.
 const STUDIO_USERS = (process.env.STUDIO_USERS || '')
@@ -72,36 +74,68 @@ const MIME_TYPES = {
   gif: 'image/gif',
 };
 
-const SEED_POSTS = [];
-
 function ensureDataFile() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(SEED_POSTS, null, 2), 'utf-8');
+  try {
+    // "wx" only creates: it can never overwrite articles, even when checking the file fails.
+    fs.writeFileSync(DATA_FILE, '[]', { encoding: 'utf-8', flag: 'wx' });
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+  }
+}
+
+/** A damaged file must never look like an empty blog: the next save would erase every article. */
+class PostsUnreadableError extends Error {
+  status = 503;
+
+  constructor(cause) {
+    super('O posts.json existe, mas não pôde ser lido. Nada foi salvo; restaure um backup antes de continuar.', { cause });
   }
 }
 
 function readPosts() {
   ensureDataFile();
+  let posts;
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.sort((a, b) =>
-        String(b.datePublished || '').localeCompare(String(a.datePublished || '')),
-      );
-    }
-  } catch {
-    // fallback to seed
+    posts = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+  } catch (err) {
+    throw new PostsUnreadableError(err);
   }
-  return [...SEED_POSTS];
+  if (!Array.isArray(posts)) throw new PostsUnreadableError(new Error('not a list'));
+  return posts.sort((a, b) => String(b.datePublished || '').localeCompare(String(a.datePublished || '')));
+}
+
+function writeFileAtomic(file, content) {
+  const tmpFile = `${file}.tmp`;
+  // flush: without it, a power cut right after the rename can leave an empty file.
+  fs.writeFileSync(tmpFile, content, { encoding: 'utf-8', flush: true });
+  fs.renameSync(tmpFile, file);
 }
 
 function writePosts(posts) {
-  ensureDataFile();
-  const tmpFile = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(posts, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, DATA_FILE);
+  readPosts(); // stops here when the current file is unreadable
+  backupPosts();
+  writeFileAtomic(DATA_FILE, JSON.stringify(posts, null, 2));
+  backupPosts();
+}
+
+/** Keeps a dated copy of posts.json. A failed backup is logged and never blocks publishing. */
+function backupPosts() {
+  try {
+    readPosts(); // an unreadable file is not worth keeping
+    const content = fs.readFileSync(DATA_FILE, 'utf-8');
+    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    const names = fs.readdirSync(BACKUPS_DIR).filter((name) => /^posts-.+\.json$/.test(name)).sort();
+    if (names.length && fs.readFileSync(path.join(BACKUPS_DIR, names.at(-1)), 'utf-8') === content) return;
+    const nameAt = (ms) => `posts-${new Date(ms).toISOString().replace(/[:.]/g, '-')}.json`;
+    let ms = Date.now();
+    while (names.includes(nameAt(ms))) ms += 1;
+    writeFileAtomic(path.join(BACKUPS_DIR, nameAt(ms)), content);
+    names.push(nameAt(ms));
+    for (const name of names.slice(0, -BACKUPS_KEPT)) fs.unlinkSync(path.join(BACKUPS_DIR, name));
+  } catch (err) {
+    console.error('[blog-api] backup failed:', err);
+  }
 }
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -137,30 +171,44 @@ function isContactRateLimited(ip) {
 
 /** Read persisted contact submissions from disk. */
 function readContacts() {
+  let raw;
   try {
-    if (!fs.existsSync(CONTACTS_FILE)) return [];
-    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf-8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    raw = fs.readFileSync(CONTACTS_FILE, 'utf-8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
   }
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // damaged: set aside below
+  }
+  // Keep the damaged file for recovery, so the next save cannot erase it and the form keeps working.
+  const aside = `${CONTACTS_FILE}.damaged-${Date.now()}`;
+  fs.renameSync(CONTACTS_FILE, aside);
+  console.error(`[contact] unreadable contacts file, kept at ${aside}`);
+  return [];
 }
 
 /** Atomically persist contact submissions to disk. */
 function writeContacts(list) {
   fs.mkdirSync(path.dirname(CONTACTS_FILE), { recursive: true });
-  const tmpFile = `${CONTACTS_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, CONTACTS_FILE);
+  writeFileAtomic(CONTACTS_FILE, JSON.stringify(list, null, 2));
 }
 
 function updateContactStatus(id, status, error, countAttempt = false) {
-  const list = readContacts();
-  const idx = list.findIndex((item) => item.id === id);
-  if (idx === -1) return;
-  const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
-  list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
-  writeContacts(list);
+  // Runs after the answer was sent: a disk error here must not take the process down.
+  try {
+    const list = readContacts();
+    const idx = list.findIndex((item) => item.id === id);
+    if (idx === -1) return;
+    const attempts = (list[idx].attempts || 0) + (countAttempt ? 1 : 0);
+    list[idx] = error ? { ...list[idx], status, error, attempts } : { ...list[idx], status, attempts };
+    writeContacts(list);
+  } catch (err) {
+    console.error(`[contact] id=${id} could not save status:`, err);
+  }
 }
 
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
@@ -233,7 +281,14 @@ async function forwardContactToFormSubmit(entry) {
 /** Retry anything not delivered yet; survives restarts because state lives in the data volume. */
 function retryPendingContacts() {
   const now = Date.now();
-  const pending = readContacts().filter(
+  let contacts;
+  try {
+    contacts = readContacts();
+  } catch (err) {
+    console.error('[contact] could not read pending messages:', err);
+    return;
+  }
+  const pending = contacts.filter(
     (c) =>
       c.status !== 'sent' &&
       (c.attempts || 0) < CONTACT_MAX_ATTEMPTS &&
@@ -1461,7 +1516,7 @@ async function handleRequest(req, res) {
       notifyIndexNow(results.flatMap((result, i) => changedUrls(result, previous[i])));
       return sendJson(res, 200, { pt: ptPost, en: enPost });
     } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+      return sendJson(res, err?.status || 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
   }
 
@@ -1490,7 +1545,7 @@ async function handleRequest(req, res) {
       notifyIndexNow(changedUrls(result, previous));
       return sendJson(res, 200, normalizedPost);
     } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+      return sendJson(res, err?.status || 400, { error: err instanceof Error ? err.message : 'Bad request' });
     }
   }
 
@@ -1534,11 +1589,16 @@ const server = http.createServer((req, res) => {
     const badRequest = err instanceof URIError || err?.code === 'ERR_INVALID_URL';
     if (!badRequest) console.error('[blog-api] unhandled request error:', err);
     if (res.headersSent) return res.destroy();
+    if (err instanceof PostsUnreadableError) {
+      res.setHeader('Retry-After', '120');
+      return sendJson(res, err.status, { error: err.message });
+    }
     sendJson(res, badRequest ? 400 : 500, { error: badRequest ? 'Bad request' : 'Internal Server Error' });
   });
 });
 
 ensureDataFile();
+backupPosts();
 setTimeout(retryPendingContacts, 15_000);
 setInterval(retryPendingContacts, 5 * 60 * 1000);
 server.listen(PORT, '0.0.0.0', () => {
