@@ -548,6 +548,43 @@ test('translation moves to the reserve model when the chosen one is too slow', a
   }
 });
 
+test('translation asks again once after a broken answer', async () => {
+  const answers = [];
+  const gemini = http.createServer((req, res) => {
+    const reply = answers.shift() || { text: '{ quebrado' };
+    res.writeHead(reply.status || 200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: reply.text }] } }] }));
+  });
+  await new Promise((resolve) => gemini.listen(3997, '127.0.0.1', resolve));
+  const translate = () =>
+    fetch(`${BASE}/api/studio/translate`, { method: 'POST', headers: asOwner, body: JSON.stringify({ post: { title: 'Olá', blocks: [] } }) });
+  const good = { text: '{"title":"Hello","blocks":[]}' };
+  try {
+    for (const first of [{ text: '{ quebrado' }, { text: '' }, { status: 500, text: '' }]) {
+      answers.splice(0, answers.length, first, good);
+      const res = await translate();
+      assert.equal(res.status, 200, JSON.stringify(first));
+      const data = await res.json();
+      assert.equal(data.title, 'Hello');
+      assert.equal(data.usedModel, 'gemini-3.5-flash-lite'); // the default
+      assert.equal(answers.length, 0);
+    }
+    answers.splice(0, answers.length, { text: '{' }, { text: '{' }, good);
+    const res = await translate();
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /malformada/);
+    assert.equal(answers.length, 1); // only two requests
+    for (const status of [400, 429]) {
+      answers.splice(0, answers.length, { status, text: '' }, good);
+      assert.equal((await translate()).status, 400);
+      assert.equal(answers.length, 1, `${status} is not retried`);
+    }
+  } finally {
+    gemini.closeAllConnections();
+    await new Promise((resolve) => gemini.close(resolve));
+  }
+});
+
 test('com o segredo do proxy, o cabeçalho do authentik sozinho não abre o Studio', async () => {
   const secret = 'a'.repeat(64);
   const locked = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], {

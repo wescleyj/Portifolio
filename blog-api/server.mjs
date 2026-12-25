@@ -1236,20 +1236,24 @@ const GEMINI_RETRY_MS = Number(process.env.GEMINI_RETRY_MS || 2000);
 // The total stays below nginx's timeout for this route (95 s) and Cloudflare's (100 s).
 const GEMINI_PRIMARY_MS = Number(process.env.GEMINI_PRIMARY_MS || 45_000);
 const GEMINI_TOTAL_MS = Number(process.env.GEMINI_TOTAL_MS || 90_000);
-const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 // An overloaded model (503) gets three attempts, then the reserve model one.
 // Any other answer, including the quota error 429, is returned at once.
-async function callGemini(model, apiKey, body) {
+/** A failure that a second request usually solves. */
+class GeminiRetryable extends Error {}
+
+async function callGemini(model, apiKey, body, start, lastTry) {
   const attempts = [model, model, model];
   if (model !== GEMINI_FALLBACK_MODEL) attempts.push(GEMINI_FALLBACK_MODEL);
-  const start = Date.now();
   let apiRes;
   for (let i = 0; i < attempts.length; i++) {
     const current = attempts[i];
     const isReserve = current === GEMINI_FALLBACK_MODEL;
-    const timeLeft = (isReserve ? GEMINI_TOTAL_MS : GEMINI_PRIMARY_MS) - (Date.now() - start);
+    // Chosen as the main model, the reserve keeps time back for a second try.
+    const fullTime = isReserve && (model !== GEMINI_FALLBACK_MODEL || lastTry);
+    const timeLeft = (fullTime ? GEMINI_TOTAL_MS : GEMINI_PRIMARY_MS) - (Date.now() - start);
     try {
       apiRes = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(current)}:generateContent`, {
         method: 'POST',
@@ -1259,12 +1263,40 @@ async function callGemini(model, apiKey, body) {
       });
     } catch (err) {
       if (err.name !== 'TimeoutError') throw err;
-      if (isReserve) throw new Error('O Gemini demorou demais para responder. Tente de novo em instantes.');
+      if (isReserve) throw new GeminiRetryable('O Gemini demorou demais para responder. Tente de novo em instantes.');
       i = attempts.length - 2; // a slow model is not retried: go straight to the reserve
       continue;
     }
     if (apiRes.status !== 503 || i === attempts.length - 1) return { apiRes, usedModel: current };
     await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_MS * (i + 1)));
+  }
+}
+
+/** One request to Gemini, answered with the parsed translation. */
+async function askGemini(model, requestBody, start, lastTry) {
+  const { apiRes, usedModel } = await callGemini(model, GEMINI_API_KEY, requestBody, start, lastTry);
+
+  const apiData = await apiRes.json().catch(() => ({}));
+  if (!apiRes.ok) {
+    if (apiRes.status === 429) {
+      throw new Error(
+        'Limite de requisições/tokens do Gemini atingido (HTTP 429). Aguarde cerca de 1 minuto ou troque de modelo/chave. Nenhuma nova tentativa automática foi feita para não gastar mais cota.',
+      );
+    }
+    const msg = apiData?.error?.message || `Gemini API error HTTP ${apiRes.status}`;
+    // 503 was already retried by callGemini.
+    throw apiRes.status >= 500 && apiRes.status !== 503 ? new GeminiRetryable(msg) : new Error(msg);
+  }
+
+  const rawText = apiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new GeminiRetryable('Resposta vazia da API do Google AI Studio.');
+  }
+  const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+  try {
+    return { parsed: JSON.parse(cleaned), usedModel };
+  } catch {
+    throw new GeminiRetryable('O Gemini devolveu uma resposta malformada. Tente de novo.');
   }
 }
 
@@ -1317,31 +1349,17 @@ async function translatePostWithGemini({ model, post }) {
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(inputPayload) }] }],
     generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
   });
-  const { apiRes, usedModel } = await callGemini(effectiveModel, GEMINI_API_KEY, requestBody);
-
-  const apiData = await apiRes.json().catch(() => ({}));
-  if (!apiRes.ok) {
-    if (apiRes.status === 429) {
-      throw new Error(
-        'Limite de requisições/tokens do Gemini atingido (HTTP 429). Aguarde cerca de 1 minuto ou troque de modelo/chave. Nenhuma nova tentativa automática foi feita para não gastar mais cota.',
-      );
-    }
-    const msg = apiData?.error?.message || `Gemini API error HTTP ${apiRes.status}`;
-    throw new Error(msg);
-  }
-
-  const rawText = apiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error('Resposta vazia da API do Google AI Studio.');
-  }
-
-  let parsed;
+  // One new try for a broken answer or a passing server error, inside the same total time.
+  const start = Date.now();
+  let answer;
   try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    parsed = JSON.parse(cleaned);
+    answer = await askGemini(effectiveModel, requestBody, start, false);
+  } catch (err) {
+    if (!(err instanceof GeminiRetryable) || Date.now() - start >= GEMINI_TOTAL_MS) throw err;
+    console.warn(`[translate] trying again: ${err.message}`);
+    answer = await askGemini(effectiveModel, requestBody, start, true);
   }
+  const { parsed, usedModel } = answer;
 
   const translatedBlocksById = new Map(
     (Array.isArray(parsed?.blocks) ? parsed.blocks : []).map((b, idx) => [String(b?.id || idx), b]),

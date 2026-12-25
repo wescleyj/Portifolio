@@ -21,11 +21,13 @@ import {
 const DRAFT_KEY = 'wj_studio_draft';
 // Versões antigas guardavam a chave aqui; o Studio apaga o que sobrou.
 const OLD_GEMINI_KEY_STORAGE = 'wj_gemini_api_key';
-const GEMINI_MODEL_STORAGE = 'wj_gemini_model';
+// Chave nova: a antiga guardava o padrão anterior, que ficou lento.
+const GEMINI_MODEL_STORAGE = 'wj_gemini_model_v2';
+const OLD_GEMINI_MODEL_STORAGE = 'wj_gemini_model';
 const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3.5-flash-lite',
   'gemini-helium',
 ];
 const RETIRED_GEMINI_MODEL = /^gemini-(1\.|2\.)/;
@@ -379,6 +381,7 @@ export function BlogStudioPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     localStorage.removeItem(OLD_GEMINI_KEY_STORAGE);
+    localStorage.removeItem(OLD_GEMINI_MODEL_STORAGE);
     const stored = localStorage.getItem(GEMINI_MODEL_STORAGE);
     const savedModel = stored && !RETIRED_GEMINI_MODEL.test(stored) ? stored : null;
     if (savedModel) setGeminiModel(savedModel);
@@ -907,7 +910,7 @@ export function BlogStudioPage() {
               type="text"
               value={geminiModel}
               onChange={(e) => handleSaveModel(e.target.value)}
-              placeholder="Ex: gemini-3.8-flash"
+              placeholder="Ex: gemini-3.5-flash-lite"
             />
           </div>
         </div>
