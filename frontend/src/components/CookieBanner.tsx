@@ -46,8 +46,8 @@ export function CookieBanner({
           <strong>{isEn ? 'Cookies & Preferences' : 'Cookies e Preferências (LGPD)'}</strong>
           <p>
             {isEn
-              ? 'No ad trackers. “Accept all” also remembers your font size, theme and contrast; “Essential only” saves none of them.'
-              : 'Sem rastreadores de publicidade. “Aceitar todos” também guarda fonte, tema e contraste; “Apenas essenciais” não guarda nada disso.'}
+              ? 'No ad trackers. “Accept all” also remembers font size, theme and contrast.'
+              : 'Sem rastreadores de publicidade. “Aceitar todos” também guarda fonte, tema e contraste.'}
           </p>
         </div>
         <div className="cookie-actions">
