@@ -6,6 +6,8 @@ Para relatar uma falha, veja o [SECURITY.md](../SECURITY.md) da raiz.
 Site público numa VPS, atrás da Cloudflare e do Caddy. Só o dono publica.
 
 ## O que proteger
+Perder ou vazar os dois primeiros é o que mais dói (confirmado pelo dono).
+
 1. Artigos (`/data/posts.json`), que não estão no git.
 2. Contatos recebidos (dados pessoais em `/data/contacts.json`).
 3. Acesso ao Studio e chaves (`GEMINI_API_KEY`, `RESEND_API_KEY`).
@@ -53,7 +55,10 @@ ou injetar HTML; outro site tentando escrever usando o login do dono (CSRF).
 | Upload aceitava qualquer conteúdo dito imagem | Arquivo arbitrário servido pelo site | Conferência dos primeiros bytes | [#24](https://github.com/wescleyj/portfolio/pull/24) |
 
 ## Riscos aceitos
-A confirmar com o dono. Não presumir nenhum. Candidatos que o código mostra hoje:
+Nenhum. A preferência do dono é o caminho mais seguro, mesmo que custe mais complexidade.
+
+## Pontos em aberto
+Não são riscos aceitos: faltam ser resolvidos.
 
 - A confiança no `X-Authentik-Username` depende do Caddy: quem alcançar o nginx ou a blog-api por
   dentro das redes Docker da VPS pode forjá-lo.
