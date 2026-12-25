@@ -74,6 +74,22 @@ export function ProjectPage() {
           </section>
         ))}
 
+        {study.articles && (
+          <nav className="related-posts" aria-labelledby="project-articles">
+            <h2 id="project-articles">{isEn ? 'Related articles' : 'Artigos relacionados'}</h2>
+            <ul>
+              {study.articles.map((article) => {
+                const { slug: articleSlug, title } = isEn ? article.en : article.pt;
+                return (
+                  <li key={articleSlug}>
+                    <Link to={`${isEn ? '/en/blog' : '/blog'}/${articleSlug}`}>{title}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+
         {others.length > 0 && (
           <nav className="related-posts" aria-labelledby="other-projects">
             <h2 id="other-projects">{isEn ? 'Other projects' : 'Outros projetos'}</h2>

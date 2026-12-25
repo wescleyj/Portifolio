@@ -3,7 +3,7 @@ import type { CaseStudy } from '../caseStudies';
 const study: CaseStudy = {
   slug: 'processador-mips-verilog',
   languages: ['Verilog'],
-  coauthors: ['Rafael Eustáquio'],
+  coauthors: ['Rafael Eustáquio Pinto'],
   pt: {
     seoTitle: 'Processador MIPS monociclo em Verilog: estudo de caso',
     seoDescription: 'Processador MIPS de 32 bits e ciclo único em Verilog: datapath, unidade de controle, simulação no ModelSim e placa Altera DE2.',

@@ -4,6 +4,18 @@ const study: CaseStudy = {
   slug: 'rede-social-django',
   languages: ['Python', 'JavaScript'],
   coauthors: ['Thiago'],
+  articles: [
+    {
+      pt: {
+        slug: 'qualquer-um-podia-se-cadastrar-como-admin-um-bug-de-mass-assignment-em-django-rest',
+        title: 'Qualquer um podia se cadastrar como admin: um bug de Mass Assignment em Django REST',
+      },
+      en: {
+        slug: 'anyone-could-register-as-admin-django-rest-mass-assignment-bug',
+        title: 'Anyone could register as admin: A Mass Assignment bug in Django REST',
+      },
+    },
+  ],
   pt: {
     seoTitle: 'Rede social com Django REST e React: estudo de caso',
     seoDescription: 'MVP de rede social com Django REST Framework e React: JWT, perfis privados, moderação e as falhas de acesso corrigidas com testes.',

@@ -31,6 +31,8 @@ export interface BlogPost {
   excerpt: string;
   sections: BlogSection[];
   related?: { slug: string; title: string }[];
+  /** Projetos de que o artigo fala, preenchidos pela blog-api. */
+  projects?: { path: string; title: string }[];
 }
 
 /** Mesmo valor de POSTS_PER_PAGE em blog-api/server.mjs. */
