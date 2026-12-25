@@ -13,6 +13,15 @@ let proc;
 
 // Stands in for the static frontend that blog-api reads its page shells from.
 const shell = (body) => `<!doctype html><html lang="pt-BR"><head><!--app-head--></head><body>\n    <div id="root">${body}</div>\n  </body></html>`;
+const listHead = (path) => [
+  '<title>Blog</title>',
+  '<meta name="description" content="Artigos." />',
+  `<link rel="canonical" href="https://wescley.dev${path}" />`,
+  '<link rel="alternate" hreflang="pt-BR" href="https://wescley.dev/blog" />',
+  '<link rel="alternate" hreflang="en" href="https://wescley.dev/en/blog" />',
+  '<link rel="alternate" hreflang="x-default" href="https://wescley.dev/blog" />',
+  `<meta property="og:url" content="https://wescley.dev${path}" />`,
+].join('\n    ');
 const ROUTES = [
   { pt: '/', en: '/en', lastmod: '2026-12-23', images: ['https://wescley.dev/foto.jpg'] },
   { pt: '/blog', en: '/en/blog', lastmod: '2026-12-14' },
@@ -22,7 +31,7 @@ const frontend = http.createServer((req, res) => {
   res.end(
     req.url === '/routes.json' ? JSON.stringify(ROUTES) : req.url === '/llms-base.txt' ? '# Base\n' : req.url === '/blog-template.html'
       ? shell('<!--app-html-->')
-      : shell('<header>menu</header><main><div class="container"><article class="page-blog"><section class="blog-list" aria-label="x"><p class="post-meta" role="status">Carregando</p></section></article></div></main>'),
+      : shell('<header>menu</header><main><div class="container"><article class="page-blog"><section class="blog-list" aria-label="x"><p class="post-meta" role="status">Carregando</p></section></article></div></main>').replace('<!--app-head-->', () => listHead(req.url.startsWith('/en') ? '/en/blog' : '/blog')),
   );
 });
 
@@ -398,4 +407,57 @@ test('listagem do blog mostra a data de cada artigo já no HTML do servidor', as
   const cards = html.match(/<article class="post-card">[\s\S]*?<\/article>/g);
   assert.ok(cards?.length);
   for (const card of cards) assert.match(card, /<time datetime="\d{4}-\d{2}-\d{2}">\d{1,2} de \S+\.? de \d{4}<\/time>/);
+});
+
+test('lista do blog é dividida em páginas com endereço, canonical e links próprios', async () => {
+  for (let i = 1; i <= 6; i++) {
+    const day = `2020-01-0${i}`;
+    await publish({ slug: `pag-${i}`, title: `Pag ${i}`, lang: 'pt-BR', datePublished: day, tags: [], sections: [] });
+  }
+  const total = (await (await fetch(`${BASE}/api/posts?lang=pt-BR`)).json()).map((p) => p.slug);
+  const pageCount = Math.ceil(total.length / 5);
+  const seen = [];
+  for (let n = 1; n <= pageCount; n++) {
+    const res = await fetch(`${BASE}/blog${n === 1 ? '' : `?page=${n}`}`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    const slugs = [...html.matchAll(/<h2><a href="\/blog\/([^"]+)"/g)].map((m) => decodeURIComponent(m[1]));
+    assert.ok(slugs.length <= 5);
+    seen.push(...slugs);
+    assert.match(html, new RegExp(`aria-current="page">Página ${n}<`));
+    if (n < pageCount) assert.ok(html.includes(`href="/blog?page=${n + 1}"`));
+  }
+  assert.deepEqual(seen, total);
+
+  const second = await (await fetch(`${BASE}/blog?page=2`)).text();
+  assert.match(second, /<title>[^<]* — Página 2<\/title>/);
+  assert.match(second, /name="description" content="Página 2 de \d+\. /);
+  assert.ok(second.includes('<link rel="canonical" href="https://wescley.dev/blog?page=2" />'));
+  assert.ok(second.includes('<meta property="og:url" content="https://wescley.dev/blog?page=2" />'));
+});
+
+test('página 1 tem um endereço só e página que não existe responde 404', async () => {
+  const first = await fetch(`${BASE}/blog?page=1`, { redirect: 'manual' });
+  assert.equal(first.status, 301);
+  assert.equal(first.headers.get('location'), '/blog');
+  for (const value of ['999', '0', '-1', 'abc', '']) {
+    const res = await fetch(`${BASE}/blog?page=${value}`);
+    assert.equal(res.status, 404, value);
+    assert.match(await res.text(), /Página não encontrada/);
+  }
+  assert.equal((await fetch(`${BASE}/blog?utm_source=x`)).status, 200);
+});
+
+test('hreflang da página 2 só aparece quando ela existe nos dois idiomas', async () => {
+  const hreflang = async () => (await (await fetch(`${BASE}/blog?page=2`)).text()).match(/hreflang="[^"]*" href="[^"]*"/g);
+  for (const p of await (await fetch(`${BASE}/api/posts?lang=en`)).json()) await remove(p.slug);
+  assert.equal(await hreflang(), null);
+  for (let i = 1; i <= 6; i++) {
+    await publish({ slug: `pag-en-${i}`, title: `Pag ${i}`, lang: 'en', datePublished: '2020-01-01', tags: [], sections: [] });
+  }
+  assert.deepEqual(await hreflang(), [
+    'hreflang="pt-BR" href="https://wescley.dev/blog?page=2"',
+    'hreflang="en" href="https://wescley.dev/en/blog?page=2"',
+    'hreflang="x-default" href="https://wescley.dev/blog?page=2"',
+  ]);
 });
