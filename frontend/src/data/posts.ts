@@ -20,10 +20,8 @@ export interface BlogPost {
   alternateSlug?: string;
   title: string;
   seoTitle?: string;
-  seo_title?: string;
   description: string;
   seoDescription?: string;
-  seo_description?: string;
   datePublished: string;
   dateModified?: string;
   readTime: string;
@@ -165,20 +163,6 @@ export function readInitialData(): { lang: Locale; posts?: BlogPost[]; post?: Bl
   } catch {
     return null;
   }
-}
-
-export async function publishPost(post: BlogPost): Promise<BlogPost> {
-  const res = await studioFetch('/api/studio/posts', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(post),
-  });
-  if (!res.ok) {
-    throw new Error('Falha ao publicar artigo no servidor.');
-  }
-  return (await res.json()) as BlogPost;
 }
 
 export async function publishPostPair(

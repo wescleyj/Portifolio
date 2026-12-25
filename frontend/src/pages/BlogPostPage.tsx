@@ -56,7 +56,7 @@ export function BlogPostPage() {
     if (!post) return;
     // Mesma regra do servidor: o nome do autor sai quando não cabe.
     const full = `${post.title} — ${ENTITY.shortName}`;
-    document.title = post.seoTitle || post.seo_title || (full.length <= 60 ? full : post.title);
+    document.title = post.seoTitle || (full.length <= 60 ? full : post.title);
   }, [post]);
 
   useEffect(() => {

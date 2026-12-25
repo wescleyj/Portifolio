@@ -4,36 +4,50 @@
 
 Portfólio pessoal e **Entity Home** de **Wescley Júnior Gonçalves Navarro**, estruturado com React (Vite + TypeScript + SSG) para entrega de HTML estático pré-renderizado, SEO de Entidade (`Schema.org` JSON-LD) e GEO (`robots.txt` e `llms.txt`).
 
+## Como funciona
+
+```text
+visitante → Cloudflare → Caddy (VPS) → nginx (portifolio) → blog-api → /data
+                           └─ authentik: só o Studio e /api/studio/*
+```
+
+- **Páginas fixas** (início, sobre, projetos, contato): pré-renderizadas em HTML no build e servidas pelo nginx.
+- **Blog:** os artigos são criados depois do build, então a blog-api monta o HTML, o sitemap, o RSS e o `llms.txt` na hora do pedido.
+- **Escrita:** o Studio e a API de artigos ficam atrás do login do authentik.
+
+O porquê de cada escolha está em [docs/DESIGN.md](docs/DESIGN.md), e as defesas e correções de segurança em [docs/SECURITY.md](docs/SECURITY.md). Para relatar uma falha, veja o [SECURITY.md](SECURITY.md).
+
 ## Estrutura
 
 ```text
 .
-├── .github/workflows/deploy.yml  # CI/CD (validação de build SSG + deploy via SSH)
-├── docker-compose.yml            # Container Nginx na rede externa caddy-network
-└── frontend/                     # Aplicação React + Vite + pré-renderização estática
-    ├── public/
-    │   ├── robots.txt
-    │   ├── llms-base.txt   # a blog-api acrescenta os artigos e serve em /llms.txt
-    ├── src/
-    │   ├── config/seo.ts         # Metadados por rota e JSON-LD (ProfilePage/Person/BlogPosting)
-    │   ├── components/
-    │   ├── pages/
-    │   ├── entry-server.tsx
-    │   └── main.tsx
-    ├── prerender.mjs
-    ├── nginx.conf
-    └── Dockerfile
+├── frontend/              # React + Vite + TypeScript, pré-renderizado
+│   ├── public/            # arquivos servidos como estão (ícones, robots.txt, llms-base.txt, verificações)
+│   ├── src/config/        # rotas, idiomas, SEO e JSON-LD
+│   ├── src/data/          # projetos e estudos de caso
+│   ├── src/pages/         # uma por tela, incluindo o Studio
+│   ├── tests/             # confere o site construído
+│   ├── prerender.mjs      # gera o HTML e o routes.json
+│   ├── lastmod.mjs        # datas do sitemap (content-dates.json)
+│   └── nginx.conf
+├── blog-api/              # Node sem dependências: blog, contato, uploads e tradução
+├── docs/                  # produto, arquitetura e segurança
+├── .claude/skills/verify/ # site completo local para testes de quebra
+├── .github/               # testes no PR, deploy, auditoria e IndexNow
+└── docker-compose.yml     # nginx + blog-api e as regras do Caddy
 ```
-
-> Um futuro `backend/` em Django REST Framework pode ser adicionado diretamente na raiz do repositório ao lado de `frontend/`, integrando-o ao `docker-compose.yml`.
 
 ## Desenvolvimento Local
 
+Requer Node 22.
+
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
+
+O `dev` e o `preview` sobem só o frontend: blog, contato e Studio precisam da blog-api. Para o site completo com nginx e blog-api, use a skill [`/verify`](.claude/skills/verify/SKILL.md).
 
 Para testar o build completo com pré-renderização SSG:
 
@@ -58,7 +72,7 @@ Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste fa
 ```bash
 node --test blog-api/server.test.mjs blog-api/articles.test.mjs blog-api/storage.test.mjs
 node --test .github/scripts/indexnow-diff.test.mjs
-cd frontend && npm run build && npm test
+cd frontend && npx tsc --noEmit -p . && npm run build && npm test
 ```
 
 ## Publicar artigo por requisição
@@ -101,12 +115,26 @@ Já o `contacts.json` (mensagens do formulário), se ficar danificado, é renome
 
 Essas cópias ficam no mesmo volume: servem para arquivo danificado e exclusão por engano. Para a perda da VPS, vale o backup da própria VPS.
 
+## Variáveis de ambiente da blog-api
+
+Na VPS, o `docker-compose.yml` lê estas do ambiente ou de um `.env` (fora do git). Todas têm padrão ou são opcionais.
+
+| Variável | Para quê |
+|---|---|
+| `STUDIO_USERS` | Usuários do authentik que podem publicar, separados por vírgula (padrão `wescley`) |
+| `GEMINI_API_KEY` | Tradução no Studio; sem ela, é preciso informar a chave no próprio Studio |
+| `RESEND_API_KEY` | Envio do formulário de contato pelo Resend; sem ela, vai pelo FormSubmit |
+| `CONTACT_FROM` | Remetente usado no Resend |
+
 ## CI/CD (GitHub Actions -> VPS)
 
+Pull requests para a `main` passam por testes, `tsc`, build, `docker compose build` e `npm audit`. O Dependabot abre as atualizações toda semana.
+
+
 Todo `push` na branch `main` executa:
-1. Job `build`: instala dependências e valida `npm run build` (client + SSR + `prerender.mjs`).
-2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml@main`), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portifolio` com `origin/main` e reconstrói os containers.
-3. Job `indexnow`: espera a versão nova aparecer e envia só o que foi criado, mudou ou saiu do sitemap. Para reenviar tudo, rode o workflow manualmente com `indexnow_full`.
+1. Job `build`: roda os testes e valida `npm run build` (client + SSR + `prerender.mjs`).
+2. Job `deploy`: chama o Reusable Workflow [`wescleyj/Auto-Deploy`](https://github.com/wescleyj/Auto-Deploy) (`deploy-app.yml`, fixado por commit), que conecta na VPS via SSH (porta padrão `2222`, usuário `ubuntu`), atualiza `/opt/portifolio` com `origin/main` e reconstrói os containers.
+3. Job `indexnow` (o sitemap anterior é guardado antes do deploy): espera a versão nova aparecer e envia só o que foi criado, mudou ou saiu do sitemap. Para reenviar tudo, rode o workflow manualmente com `indexnow_full`.
 
 ### Secrets necessários no GitHub (`Settings > Secrets and variables > Actions`)
 
@@ -114,3 +142,4 @@ Todo `push` na branch `main` executa:
 | :--- | :--- |
 | `VPS_HOST` | IP público ou hostname da VPS |
 | `VPS_SSH_KEY` | Conteúdo da chave privada SSH dedicada (ex.: `~/.ssh/github_deploy`) |
+| `VPS_HOST_KEY` | Chave pública do host da VPS, para o SSH não aceitar outro servidor |
