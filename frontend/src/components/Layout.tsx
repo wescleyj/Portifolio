@@ -15,7 +15,7 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const locale = getLocaleFromPath(pathname);
   const isEn = locale === 'en';
   const { alternatePath } = useAlternateUrl();
@@ -30,9 +30,12 @@ export function Layout({ children }: LayoutProps) {
   useEffect(() => {
     // Article pages set their own title once the post is loaded.
     if (pathname.startsWith('/_studio')) document.title = 'Studio de Publicação';
-    else if (!/^(\/en)?\/blog\/./.test(pathname)) document.title = documentTitle(pathname);
+    else if (!/^(\/en)?\/blog\/./.test(pathname)) {
+      const page = /\/blog$/.test(pathname) ? new URLSearchParams(search).get('page') : null;
+      document.title = `${documentTitle(pathname)}${page ? ` — ${isEn ? 'Page' : 'Página'} ${page}` : ''}`;
+    }
     document.documentElement.lang = locale;
-  }, [pathname, locale]);
+  }, [pathname, search, locale, isEn]);
 
   // Client-side navigation keeps the scroll position: go to the top of the new page
   // and move focus there for keyboard and screen reader users.
