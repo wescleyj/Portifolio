@@ -243,6 +243,19 @@ export function BlogPostPage() {
           </section>
         ))}
 
+        {post.projects && post.projects.length > 0 && (
+          <nav className="related-posts" aria-labelledby="projects-heading">
+            <h2 id="projects-heading">{isEn ? 'Related project' : 'Projeto relacionado'}</h2>
+            <ul>
+              {post.projects.map((item) => (
+                <li key={item.path}>
+                  <Link to={item.path}>{item.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
         {post.related && post.related.length > 0 && (
           <nav className="related-posts" aria-labelledby="related-heading">
             <h2 id="related-heading">{isEn ? 'Read next' : 'Leia também'}</h2>

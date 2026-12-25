@@ -3,7 +3,7 @@ import type { CaseStudy } from '../caseStudies';
 const study: CaseStudy = {
   slug: 'visao-robo-c',
   languages: ['C'],
-  coauthors: ['Giovanni Estevam'],
+  coauthors: ['Giovanni Estevam dos Santos'],
   pt: {
     seoTitle: 'Visão de robô em C com autômatos (DFA): estudo de caso',
     seoDescription: 'Programas em C que reconhecem a pista, estimam curvas e detectam obstáculos a partir de linhas de pixels, usando autômatos finitos.',

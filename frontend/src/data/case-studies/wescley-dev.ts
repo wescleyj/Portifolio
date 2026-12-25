@@ -4,6 +4,18 @@ const study: CaseStudy = {
   slug: 'wescley-dev',
   languages: ['TypeScript', 'JavaScript', 'CSS'],
   coauthors: [],
+  articles: [
+    {
+      pt: {
+        slug: 'o-seo-perfeito-nao-existe-o-que-sobrou-depois-de-checar-as-fontes',
+        title: 'O SEO perfeito não existe: o que sobrou depois de checar as fontes',
+      },
+      en: {
+        slug: 'perfect-seo-does-not-exist-what-was-left-after-checking-sources',
+        title: "Perfect SEO doesn't exist: what was left after checking the sources",
+      },
+    },
+  ],
   pt: {
     seoTitle: 'Como fiz o wescley.dev: React, SSG e blog próprio',
     seoDescription: 'Estudo de caso do wescley.dev: páginas pré-renderizadas em React, blog em Node.js sem dependências, dados estruturados e deploy com Docker.',

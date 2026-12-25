@@ -412,6 +412,16 @@ function findRelatedPosts(posts, post) {
     .map(({ slug, title }) => ({ slug, title }));
 }
 
+/** Páginas de projeto que citam este artigo; a ligação é declarada no estudo de caso, no frontend. */
+function findPostProjects(routes, post) {
+  const lang = normalizeLang(post) === 'en' ? 'en' : 'pt';
+  // Um artigo que mudou de endereço continua ligado ao projeto.
+  const slugs = [post.slug, ...(post.previousSlugs || [])];
+  return routes
+    .filter((pair) => pair.project?.articles?.some((article) => slugs.includes(article[lang])))
+    .map((pair) => ({ path: pair[lang], title: pair.project[lang] }));
+}
+
 /** Static pages built by the frontend, used as shells for server rendering. */
 async function getFrontendPage(pagePath) {
   const now = Date.now();
@@ -750,7 +760,7 @@ function buildBlogPostHeadTags(post, posts) {
   return headTags.join('\n    ');
 }
 
-function buildBlogPostBodyHtml(post, related) {
+function buildBlogPostBodyHtml(post, related, projects) {
   const isEn = normalizeLang(post) === 'en';
   const tags = Array.isArray(post?.tags)
     ? post.tags.filter((t) => typeof t === 'string' && t.trim())
@@ -806,6 +816,13 @@ function buildBlogPostBodyHtml(post, related) {
           .join('')}</ul></nav>`
       : '';
 
+  const projectsHtml =
+    projects.length > 0
+      ? `<nav class="related-posts"><h2>${isEn ? 'Related project' : 'Projeto relacionado'}</h2><ul>${projects
+          .map((p) => `<li><a href="${escapeHtml(p.path)}">${escapeHtml(p.title)}</a></li>`)
+          .join('')}</ul></nav>`
+      : '';
+
   return [
     `<article data-ssr-fallback="true" class="page-blog-post">`,
     `<nav class="back-nav" aria-label="${isEn ? 'Article navigation' : 'Navegação do artigo'}"><a href="${isEn ? '/en/blog' : '/blog'}">${isEn ? '← Back to all articles' : '← Voltar para todos os artigos'}</a></nav>`,
@@ -817,6 +834,7 @@ function buildBlogPostBodyHtml(post, related) {
     `</header>`,
     // Stops Cloudflare from replacing e-mails in code samples with "[email protected]".
     `<!--email_off--><div class="article-content">${sectionsHtml}</div><!--/email_off-->`,
+    projectsHtml,
     relatedHtml,
     `</article>`,
   ].join('');
@@ -1137,13 +1155,14 @@ async function handleRequest(req, res) {
       if (found) {
         const post = withImageSizes(found);
         const related = findRelatedPosts(posts, post);
+        const projects = findPostProjects(await getSiteRoutes(), post);
         const data = {
           lang: targetLang,
-          post: { ...post, lang: targetLang, alternateSlug: findSiblingPost(posts, post)?.slug, related },
+          post: { ...post, lang: targetLang, alternateSlug: findSiblingPost(posts, post)?.slug, related, projects },
         };
         let html = template
           .replace('<!--app-head-->', () => buildBlogPostHeadTags(post, posts))
-          .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post, related)))
+          .replace('<!--app-html-->', () => inShell(buildBlogPostBodyHtml(post, related, projects)))
           .replace('</body>', () => `${initialDataScript(data)}</body>`);
         if (isEnRoute) {
           html = englishShell(html);
@@ -1332,6 +1351,7 @@ async function handleRequest(req, res) {
       lang: normalizeLang(post),
       alternateSlug: sibling?.slug,
       related: findRelatedPosts(posts, post),
+      projects: findPostProjects(await getSiteRoutes(), post),
     });
   }
 
