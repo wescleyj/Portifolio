@@ -67,6 +67,8 @@ Para criar a página de um projeto:
 2. Crie `frontend/src/data/case-studies/<slug>.ts` com o texto em português e inglês.
 3. Rode `npm run lastmod` e faça commit do `content-dates.json`.
 
+Para ligar um projeto a um artigo (nos dois sentidos), use o campo `articles` do estudo de caso. O título do artigo é repetido ali: se mudar no Studio, atualize também.
+
 Ao mudar o texto de qualquer página, rode `npm run lastmod` também: o teste falha enquanto a data do sitemap estiver desatualizada. A data é por idioma: mudar só o texto em inglês muda só a URL em inglês.
 
 ```bash
