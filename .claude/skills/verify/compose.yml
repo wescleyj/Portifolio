@@ -9,7 +9,7 @@ services:
     volumes:
       - dados:/data
     networks: [interna]
-  portifolio:
+  portfolio:
     build: ../../../frontend
     ports: ["127.0.0.1:8080:80"]
     depends_on: [blog-api]

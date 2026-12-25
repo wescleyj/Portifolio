@@ -26,8 +26,8 @@ services:
     networks:
       - default
 
-  portifolio:
-    container_name: portifolio
+  portfolio:
+    container_name: portfolio
     build: ./frontend
     mem_limit: 128m
     restart: unless-stopped
@@ -43,7 +43,7 @@ services:
       - blog-api
     networks:
       - default
-      - caddy-portifolio
+      - caddy-portfolio
     labels:
       caddy_0: wescley.dev
       caddy_0.import: common_config
@@ -70,8 +70,11 @@ services:
 
 volumes:
   blog-data:
+    # Externo: se o volume não existir, o deploy falha em vez de subir um blog sem artigos.
+    name: portfolio_blog-data
+    external: true
 
 networks:
   # Compartilhada com o Caddy, do vps-infra. Quem subir primeiro cria; a blog-api fica fora
-  caddy-portifolio:
-    name: caddy-portifolio
+  caddy-portfolio:
+    name: caddy-portfolio
